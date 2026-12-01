@@ -40,7 +40,7 @@ Este arquivo acompanha o processo completo. Atualizar os estados durante cada et
 | Especificação de reconexão e recuperação de runtimes | Concluído | Nova autenticação/negociação por sessão, sem replay automático não idempotente, reinício isolado e circuit breaker. |
 | Especificação do sandbox Windows para runtimes Node.js | Concluído | Política proposta: AppContainer preferencial e obrigatório para execução não confiável, Restricted Token, Job Objects, ACLs isoladas e Node Permission Model complementar; prova de conceito e revisão de segurança pendentes. |
 | Modelo de ameaças e fronteiras de confiança | Revisão | Ativos, atores, 16 cenários de ameaça, controles, riscos residuais e critérios de aceitação registrados em `SECURITY-THREAT-MODEL.md`; revisão especializada e evidências de teste pendentes. |
-| Prova de conceito AppContainer + Job Object | Em desenvolvimento | Launcher experimental isolado em `experiments/windows-sandbox/`; cria processo suspenso sem capacidades opcionais, associa Job Object e valida token/associação antes de retomar. Build e smoke test Windows pendentes no CI; Node.js, IPC e testes negativos não implementados. |
+| Prova de conceito AppContainer + Job Object | Em desenvolvimento | Launcher experimental isolado em `experiments/windows-sandbox/`; execução manual reportou Win32 error 122. Diagnóstico por etapa adicionado; identificar e corrigir a chamada nativa antes de prosseguir. Node.js, IPC e testes negativos não implementados. |
 | Definição dos limites de recursos | Concluído | Limites globais e individuais configuráveis. |
 | Definição de compatibilidade | Concluído | Resolver adaptativo com aliases oficiais e desativação localizada de operações incompatíveis. |
 | Definição da entrega gradual da API | Concluído | Três fases de módulos registradas na especificação. |
@@ -174,3 +174,15 @@ Este arquivo acompanha o processo completo. Atualizar os estados durante cada et
 - Registrado risco de compatibilidade AppContainer/Node.js/libuv/Named Pipes e exigência de prova de conceito sem fallback silencioso para execução não isolada.
 - Listados testes negativos de arquivos, credenciais, rede, processos, pipes, recursos e recuperação.
 - Nenhuma alteração em código de produto foi realizada.
+
+
+### 2026-12-01 — Diagnóstico de falha no launcher AppContainer
+
+**Status:** Em desenvolvimento — falha reproduzida em máquina Windows; correção funcional ainda não comprovada.
+
+- Recebido resultado manual: `POC_FAILED: Win32Exception: A área de dados transferida para uma chamada do sistema é muito pequena.`
+- A mensagem corresponde ao Win32 `ERROR_INSUFFICIENT_BUFFER (122)`; isoladamente, não identifica a API responsável.
+- Adicionada identificação da etapa atual em cada chamada Win32 relevante e impressão do código nativo decimal/hexadecimal.
+- README atualizado para solicitar a linha diagnóstica completa na próxima execução.
+- Não foi presumida a causa nem alterada a política de segurança para contornar a falha.
+- Próxima ação: executar novamente em Windows, identificar a API exata e corrigir a assinatura/estrutura/parâmetro correspondente antes de continuar os testes de sandbox.
