@@ -100,3 +100,13 @@ A falha não foi causada pela instalação do workload nem pelo restore. A compi
 - PR #12 adicionou o workflow consolidado `.github/workflows/ci.yml`.
 - A execução real associada ao PR #12 confirmou o frontend verde e revelou os erros C# acima.
 - A branch de descoberta física também corrige esses erros; o resultado final depende da nova execução do Actions.
+
+
+## Execução da PR #13 — correção e validação contínua
+
+- PR: [#13 — feat: rebuild project index from physical manifests](https://github.com/User82bit/Lumenion/pull/13).
+- Frontend independente: [run #46634806379](https://github.com/User82bit/Lumenion/actions/runs/46634806379) — aprovado (lint, TypeScript project check e build de produção).
+- Workflow consolidado: [run #46634806292](https://github.com/User82bit/Lumenion/actions/runs/46634806292) — frontend aprovado; backend Android ainda estava em execução na última consulta.
+- Workflow backend independente: [run #46634806508](https://github.com/User82bit/Lumenion/actions/runs/46634806508) — workload MAUI instalado; preparação Android em andamento na última consulta.
+
+O resultado de backend ainda não pode ser marcado como aprovado. Atualizar este documento após a conclusão dos jobs.
