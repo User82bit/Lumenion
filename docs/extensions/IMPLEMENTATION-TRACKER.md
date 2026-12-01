@@ -372,3 +372,17 @@ Este arquivo acompanha o processo completo. Atualizar os estados durante cada et
 - Nenhuma flag, limite, ACL, capability ou permissão foi alterada.
 
 **Referência técnica:** Microsoft Learn, `JOBOBJECT_BASIC_ACCOUNTING_INFORMATION` e `JOBOBJECT_BASIC_LIMIT_INFORMATION`.
+
+
+### 2026-12-01 — Observação da lista de PIDs do Job Object
+
+**Status:** Em desenvolvimento — consulta de PIDs implementada em branch própria; CI Windows e execução manual pendentes.
+
+- PR #33 e PR #34 foram verificadas como integradas em `homologa`; a interpretação do accounting foi corrigida antes desta etapa.
+- A execução manual anterior comprovou que `whoami.exe` terminou normalmente, mas `TotalProcesses=2` não distingue sozinho associação aceita de tentativa recusada por limite.
+- Adicionada consulta `QueryInformationJobObject(JobObjectBasicProcessIdList)`, classe 3, com buffer dimensionado dinamicamente e tratamento de `ERROR_INSUFFICIENT_BUFFER`.
+- O launcher consulta a lista de PIDs a cada 50 ms durante a vida do processo principal e registra maior quantidade, união dos PIDs observados, presença de PID descendente e lista final.
+- O teste Windows do CI mantém um Node.js descendente por até cinco segundos. O script pai termina com código 0 em ambos os eventos `error` e `exit`, tornando a etapa observacional; o diagnóstico vem dos PIDs e accounting impressos pelo launcher.
+- Nenhuma flag, limite, ACL, capability ou permissão foi alterada.
+- Nenhuma integração ao aplicativo principal foi realizada.
+- Próxima validação: CI Windows e execução manual do teste de descendente. Correlacionar `JOB_DESCENDANT_PID_OBSERVED`, `JOB_PROCESS_IDS_SEEN`, `JOB_ACTIVE_PROCESSES_MAX` e `JOB_TOTAL_TERMINATED_PROCESSES`.
