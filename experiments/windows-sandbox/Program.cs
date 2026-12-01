@@ -122,7 +122,7 @@ internal static class Program
                 AttributeList = attributeList
             };
 
-            string commandLine = $"\\\"{executable}\\\" {arguments}".Trim();
+            string commandLine = $"\"{executable}\" {arguments}".Trim();
             string? workingDirectory = Path.GetDirectoryName(executable);
 
             if (!NativeMethods.CreateProcess(
