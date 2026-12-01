@@ -140,3 +140,48 @@ export function deleteProject(id: number): void {
     delete all[id];
     writeAll(all);
 }
+
+
+/**
+ * Atualiza o índice local a partir de um manifesto físico já validado.
+ * Preserva o caminho da pasta e os metadados que não fazem parte do manifesto.
+ */
+export function replaceProjectFromManifest(id: number, manifest: ProjectManifest): StoredProject {
+    if (!validateProjectManifest(manifest)) {
+        throw new Error('Não é possível reconstruir o projeto a partir de um manifesto inválido.');
+    }
+    if (manifest.identity.id !== String(id)) {
+        throw new Error('O ID do manifesto não corresponde ao projeto do índice local.');
+    }
+
+    const all = readAll();
+    const existing = all[id];
+    if (!existing) {
+        throw new Error(`O projeto ${id} não existe no índice local.`);
+    }
+    assertProjectDimensionUnchanged(existing.manifest.structure.dimension, manifest.structure.dimension);
+
+    const config: ProjectConfig = {
+        dimension: manifest.structure.dimension,
+        scriptingMode: manifest.structure.scriptingMode,
+        templateId: (manifest.structure.templateId as ProjectTemplateId) ?? 'custom',
+        resolutionWidth: manifest.settings.display.resolutionWidth,
+        resolutionHeight: manifest.settings.display.resolutionHeight,
+        vsync: manifest.settings.display.vsync,
+        gravity: manifest.settings.physics.gravity,
+        debugMode: manifest.settings.diagnostics.debugMode,
+    };
+    const updated: StoredProject = {
+        ...existing,
+        image: manifest.identity.image,
+        gameName: manifest.identity.name,
+        gameInfo: manifest.identity.description,
+        config,
+        createdAt: manifest.identity.createdAt,
+        updatedAt: manifest.identity.updatedAt,
+        manifest,
+    };
+    all[id] = updated;
+    writeAll(all);
+    return updated;
+}
