@@ -39,6 +39,7 @@ Este arquivo acompanha o processo completo. Atualizar os estados durante cada et
 | Especificação de filas, concorrência e backpressure IPC | Concluído | Filas limitadas, limites iniciais por extensão e globais, backpressure e isolamento entre canais. |
 | Especificação de reconexão e recuperação de runtimes | Concluído | Nova autenticação/negociação por sessão, sem replay automático não idempotente, reinício isolado e circuit breaker. |
 | Especificação do sandbox Windows para runtimes Node.js | Concluído | Política proposta: AppContainer preferencial e obrigatório para execução não confiável, Restricted Token, Job Objects, ACLs isoladas e Node Permission Model complementar; prova de conceito e revisão de segurança pendentes. |
+| Modelo de ameaças e fronteiras de confiança | Revisão | Ativos, atores, 16 cenários de ameaça, controles, riscos residuais e critérios de aceitação registrados em `SECURITY-THREAT-MODEL.md`; revisão especializada e evidências de teste pendentes. |
 | Definição dos limites de recursos | Concluído | Limites globais e individuais configuráveis. |
 | Definição de compatibilidade | Concluído | Resolver adaptativo com aliases oficiais e desativação localizada de operações incompatíveis. |
 | Definição da entrega gradual da API | Concluído | Três fases de módulos registradas na especificação. |
@@ -131,6 +132,19 @@ Este arquivo acompanha o processo completo. Atualizar os estados durante cada et
 - Definida política inicial de recuperação com backoff exponencial e jitter, limite de tentativas e circuit breaker; operações não idempotentes não serão retransmitidas automaticamente.
 - Nenhuma alteração em código de produto foi realizada nesta etapa.
 
+
+### 2026-12-01 — Modelo de ameaças e fronteiras de confiança
+
+**Status:** Revisão — modelo inicial documentado; revisão especializada e prova de conceito pendentes.
+
+- Identificados os ativos críticos: projetos, credenciais, Host, IPC, dados de extensão, integridade de pacotes e disponibilidade.
+- Definidos atores e pressupostos de confiança, incluindo extensões maliciosas/comprometidas, dependências, entradas hostis e limites do modelo contra administrador local/kernel comprometido.
+- Registradas as fronteiras entre UI confiável, Host/Runtime Supervisor, Extension API Bridge, processos Node, WebView2 e recursos do Windows.
+- Catalogados 16 cenários de ameaça com controles obrigatórios e evidências de validação.
+- Reforçada a separação entre consentimento da Extension API e enforcement obrigatório do sandbox do Windows.
+- Definidos critérios de aceitação para a prova de conceito, testes negativos, fuzzing, carga e revisão especializada.
+- Referências oficiais consultadas: Microsoft Learn (AppContainer e Job Objects) e documentação de segurança do Node.js.
+- Nenhuma alteração em código de produto foi realizada.
 
 ### 2026-12-01 — Política de sandbox e isolamento de processos Windows
 
