@@ -62,13 +62,14 @@ Para repetir localmente, localize o executável no PowerShell e passe o caminho 
 ```powershell
 $nodePath = (Get-Command node.exe).Source
 dotnet run --project .\\experiments\\windows-sandbox\\WindowsSandbox.Poc.csproj -c Release -- "$nodePath" --version
+dotnet run --project .\\experiments\\windows-sandbox\\WindowsSandbox.Poc.csproj -c Release -- "$nodePath" -e "setTimeout(() => process.exit(0), 10)"
 ```
 
 O teste de timer é executado com `node.exe -e "setTimeout(() => process.exit(0), 10)"`. Ele verifica inicialização do runtime e execução de um callback temporizado pelo event loop do libuv. O launcher deve registrar `APP_CONTAINER_VERIFIED=true`, `JOB_OBJECT_VERIFIED=true`, `OPTIONAL_CAPABILITIES=0` e `CHILD_EXIT_CODE=0`. O launcher preserva os argumentos individuais usando quoting compatível com a linha de comando do Windows. Se houver falha, preserve a linha `POC_FAILED at [...]` completa.
 
 ## Limitações conhecidas deste estágio
 
-- Ainda não executa Node.js nem prova compatibilidade com libuv.
+- O teste de timer comprova apenas um callback temporizado do event loop; não valida filesystem, IPC, rede, processos descendentes ou compatibilidade completa do libuv.
 - Ainda não implementa Restricted Token adicional.
 - Ainda não configura redirecionamento de stdout/stderr.
 - Ainda não mede quotas de CPU/memória nem testa criação de processos descendentes.
