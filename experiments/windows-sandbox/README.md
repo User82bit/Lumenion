@@ -185,3 +185,14 @@ O diagnóstico continua investigativo: nenhum resultado diferente de uma evidên
 ## Segurança
 
 Este projeto não deve ser usado para executar extensões de produção. O PoC não constitui sandbox completo, não é certificado e não protege contra vulnerabilidades no Windows/kernel ou no próprio launcher. Nunca executar pacotes desconhecidos fora de uma VM ou ambiente descartável durante os testes.
+
+
+### Leitura de volta da configuração e accounting do Job Object
+
+A etapa de diagnóstico consulta a configuração efetiva do Job com `QueryInformationJobObject(JobObjectExtendedLimitInformation)` e consulta os contadores imediatamente após a associação do processo, ainda suspenso. São registrados:
+
+- `JOB_ACTIVE_PROCESS_LIMIT_EFFECTIVE`: limite ativo efetivamente lido de volta do Job.
+- `JOB_LIMIT_FLAGS_EFFECTIVE`: flags efetivas do Job em hexadecimal.
+- `JOB_TOTAL_PROCESSES_AT_ASSIGN`, `JOB_ACTIVE_PROCESSES_AT_ASSIGN` e `JOB_TERMINATED_PROCESSES_AT_ASSIGN`: contadores observados depois de `AssignProcessToJobObject` e antes de `ResumeThread`.
+
+O processo principal já deve estar contabilizado no Job nesse ponto. Se os contadores continuarem zerados, a telemetria/accounting precisa ser corrigida antes de interpretar qualquer tentativa de criação de descendente. Se o limite efetivo não for 1 ou as flags não incluírem `JOB_OBJECT_LIMIT_ACTIVE_PROCESS`, investigar a configuração antes de alterar a política. Nenhuma permissão ou limite é alterado por esta instrumentação.
