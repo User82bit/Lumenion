@@ -3,7 +3,7 @@
 **Status:** Em desenvolvimento — especificação arquitetural  
 **Escopo deste documento:** registrar decisões aprovadas e propostas ainda pendentes antes da implementação.  
 **Plataforma-alvo inicial:** Windows  
-**Branch de trabalho:** `docs/extensions-ipc-contract`  
+**Branch de trabalho:** `docs/extensions-windows-sandbox`  
 **Destino do PR:** `homologa`
 
 > Este documento descreve o contrato arquitetural planejado. Não representa funcionalidades já implementadas.
@@ -355,6 +355,95 @@ Esta seção define o comportamento de transporte e recuperação dos canais Win
 - Erros de transporte serão mapeados para o catálogo de erros IPC já definido, sem expor detalhes internos do Windows ou stack traces à extensão.
 
 A especificação estabelece padrões iniciais para permitir implementação e testes. Tamanhos, quotas, prazos e política de reinício deverão ser calibrados por testes de carga, cenários de falha e revisão de segurança; a implementação não poderá enfraquecer os limites globais nem fazer retry de operações não idempotentes.
+
+
+### 7.7 Sandbox e isolamento dos processos de extensão no Windows
+
+Esta seção define a política inicial de isolamento do processo Node.js de cada extensão. O sandbox do sistema operacional é uma fronteira de segurança independente das permissões da Extension API: conceder uma capacidade ao usuário não remove automaticamente as restrições do Windows.
+
+#### Camadas de isolamento
+
+O modelo adotará defesa em profundidade, com responsabilidades distintas:
+
+1. **AppContainer — fronteira preferencial para extensões não confiáveis.** Cada extensão executada deverá receber uma identidade de AppContainer própria, sem capacidades opcionais por padrão. O Host concederá somente recursos explicitamente necessários e aprovados. A ausência de acesso à rede, arquivos do usuário, Registro, dispositivos e outros processos será o padrão; qualquer exceção deverá ser justificada, escopada e testada.
+2. **Restricted Token — redução adicional de privilégios.** O Host deverá criar o processo com token restrito, removendo privilégios desnecessários, desabilitando SIDs que não devam conceder acesso e aplicando SIDs restritivos específicos quando apropriado. O token deverá ser validado antes da liberação do processo. Restricted Token não será tratado como substituto de AppContainer nem como mecanismo suficiente para bloquear rede.
+3. **Job Object — controle de ciclo de vida e recursos.** Cada extensão terá Job Object próprio para controlar o processo e seus descendentes, impor limites de memória/CPU/processos quando suportados e permitir encerramento do grupo. O Job Object não será considerado uma fronteira de autorização para arquivos, rede ou credenciais.
+4. **ACLs e diretórios isolados.** Arquivos e diretórios usados pela extensão terão ACLs explícitas. O pacote instalado será somente leitura para o runtime; dados graváveis ficarão em diretório privado da extensão. Projetos e arquivos do usuário serão acessados preferencialmente por APIs mediadas pelo Host, não por acesso amplo ao caminho físico.
+5. **Node.js Permission Model — defesa adicional.** O runtime será iniciado com `--permission` e sem concessões amplas por padrão, quando compatível com a versão Node.js fixada pelo Lumenion. A lista de permissões será mínima e derivada das capacidades efetivamente habilitadas. Esse mecanismo é uma camada complementar, não uma fronteira contra código malicioso: a própria documentação do Node.js alerta que código hostil pode contorná-lo.
+
+A combinação efetiva e as concessões de AppContainer serão aplicadas pelo Host antes de executar qualquer código da extensão. Se o perfil de isolamento obrigatório não puder ser aplicado, a extensão não será iniciada em modo de execução não confiável; o Host deverá falhar de forma fechada e apresentar diagnóstico seguro.
+
+#### Criação e supervisão do processo
+
+O fluxo de inicialização deverá seguir esta ordem lógica:
+
+1. Resolver identidade da extensão, versão do runtime, perfil de sandbox e permissões aprovadas.
+2. Criar ou recuperar o perfil AppContainer exclusivo da extensão e preparar ACLs mínimas para os recursos estritamente necessários.
+3. Criar o Job Object da extensão e configurar limites e encerramento de descendentes.
+4. Preparar um ambiente de processo limpo, sem herdar variáveis sensíveis, credenciais, handles arbitrários, diretório de trabalho privilegiado ou opções Node.js controladas pela extensão.
+5. Criar o processo Node.js suspenso, usando o token restrito e o perfil AppContainer exigidos pela política.
+6. Associar o processo ao Job Object antes de permitir execução de código.
+7. Configurar somente os handles IPC explicitamente necessários, sem herança indiscriminada de handles.
+8. Validar PID, identidade do processo, estado do sandbox e associação ao Job Object; então retomar o processo e iniciar o handshake IPC já definido.
+
+O Host deverá manter controle dos handles do processo e do Job Object. O encerramento da extensão deverá encerrar todo o grupo de processos e invalidar canal, credenciais e sessão IPC. Processos filhos não serão permitidos por padrão; a capacidade de iniciar processos externos permanecerá mediada por API específica e não será concedida por simples consentimento genérico.
+
+#### Políticas padrão por recurso
+
+| Recurso | Política padrão |
+|---|---|
+| Arquivos do pacote | Leitura; sem modificação pelo runtime |
+| Dados privados da extensão | Leitura e gravação somente no diretório próprio |
+| Arquivos de projetos | Sem acesso direto amplo; usar APIs do Host e autorizações por operação/diretório |
+| Arquivos pessoais e credenciais do usuário | Negado |
+| Registro do Windows | Negado, exceto acesso técnico estritamente necessário e explicitamente concedido |
+| Rede de saída/entrada | Negada no sandbox; liberação somente por capability específica, escopo de destino e política do Host/Windows |
+| Processos filhos | Negado por padrão |
+| Native addons, FFI, WASI e depuração/Inspector | Negados por padrão; exceções exigem revisão técnica e perfil específico |
+| Dispositivos, câmera, microfone e outros recursos do sistema | Negados por padrão |
+| Pipes de outras extensões | Negado; comunicação entre extensões passa pelo Host/Event Broker |
+
+A permissão do usuário é necessária, mas não suficiente: o Host deverá confirmar que a concessão pode ser aplicada pelo mecanismo de isolamento do Windows. Se uma capability não puder ser limitada ao escopo prometido, ela não será disponibilizada naquele perfil.
+
+#### Rede e capacidades opcionais
+
+A rede será negada por padrão no nível do sistema operacional, e não apenas por ausência do módulo `network` no SDK. A liberação deverá usar capabilities do AppContainer e/ou política de filtragem do Windows gerenciada pelo Host, com escopo mínimo. Uma permissão de rede não poderá significar acesso irrestrito a qualquer destino, porta ou servidor local.
+
+O perfil AppContainer deverá evitar concessões genéricas de Internet, Intranet ou atuação como servidor. Acesso a loopback, serviços locais, DNS e endpoints específicos exigirá avaliação separada. Caso o Host não consiga aplicar e verificar uma política de rede efetiva, a capability de rede permanecerá indisponível.
+
+#### Compatibilidade do AppContainer com Node.js e IPC
+
+AppContainer é o perfil de isolamento preferencial, mas a compatibilidade concreta com Node.js, libuv, módulos nativos, WebView2 e Named Pipes deverá ser demonstrada por uma prova de conceito. O canal IPC atual continuará sendo Named Pipes; a implementação deverá validar ACLs para a identidade AppContainer e o namespace de pipe apropriado, sem ampliar o acesso a outros canais.
+
+Há relatos e correções específicas no ecossistema Node.js/libuv sobre criação de pipes dentro de AppContainer. Portanto, a versão exata do Node.js/libuv será fixada e testada; não se presumirá que qualquer versão funcione corretamente. Se houver incompatibilidade, a resposta será corrigir/atualizar o runtime ou adaptar o broker IPC com revisão de segurança — nunca remover silenciosamente o isolamento exigido para fazer a extensão iniciar.
+
+#### Perfis operacionais
+
+- **Padrão não confiável:** AppContainer + Restricted Token + Job Object + ACLs isoladas + Node Permission Model; sem rede, processos filhos ou capabilities opcionais.
+- **Capacidades aprovadas:** mantém as camadas anteriores e acrescenta somente recursos específicos, com escopo e consentimento próprios. O Host verifica que cada concessão é aplicável no Windows.
+- **Desenvolvimento/diagnóstico:** pode oferecer logs e inspeção controlados, mas não será usado como justificativa para executar extensões de terceiros fora do sandbox. Qualquer relaxamento deverá ser explícito, visível e restrito a extensões locais confiáveis; não poderá ser herdado pelo Marketplace nem ativado silenciosamente.
+
+Não haverá modo de fallback silencioso que execute uma extensão não confiável sem a fronteira de isolamento obrigatória. Extensões com necessidades incompatíveis deverão permanecer indisponíveis até existir um perfil seguro suportado.
+
+#### Testes obrigatórios antes da implementação de produção
+
+A prova de conceito e a revisão de segurança deverão verificar, no mínimo:
+
+- leitura/escrita fora do diretório privado e do pacote da extensão;
+- acesso a arquivos de projeto sem concessão e com concessão limitada;
+- leitura de credenciais, variáveis de ambiente e dados de outros usuários;
+- acesso ao Registro, dispositivos, rede externa, loopback e serviços locais;
+- criação de processos filhos, injeção em outros processos e acesso a handles;
+- tentativa de conectar-se aos pipes de outras extensões ou falsificar a identidade IPC;
+- encerramento de processo principal e descendentes ao fechar o Job Object;
+- limites de CPU, memória e quantidade de processos;
+- reconexão IPC após falha e invalidação de credenciais;
+- compatibilidade de Node.js/libuv com AppContainer, incluindo o transporte Named Pipes e dependências nativas permitidas.
+
+Os testes deverão incluir casos negativos: a operação deve falhar no Windows, não apenas retornar erro da Extension API. Resultados, versão do Windows/Node.js, perfil aplicado e evidências deverão ser registrados antes de liberar execução de extensões externas.
+
+Esta especificação não declara o sandbox implementado. O perfil final, capabilities, quotas e compatibilidade deverão ser confirmados por prova de conceito e revisão de segurança antes da implementação de produção.
+
 
 ## 8. Permissões e operações sensíveis
 
