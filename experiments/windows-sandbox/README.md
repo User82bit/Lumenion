@@ -142,7 +142,7 @@ O CI executa esse diagnóstico separadamente e não o considera aprovação do b
 - O teste de timer comprova apenas um callback temporizado do event loop; não valida filesystem, IPC, rede, processos descendentes ou compatibilidade completa do libuv.
 - Ainda não implementa Restricted Token adicional.
 - Ainda não configura redirecionamento de stdout/stderr.
-- Ainda não mede quotas de CPU/memória nem testa criação de processos descendentes.
+- Ainda não mede quotas de CPU/memória nem testa todas as formas de criação de processos descendentes; há um teste específico de negação pelo limite de um processo do Job Object.
 - Ainda não valida bloqueio de rede, arquivos do usuário, credenciais, dispositivos ou Named Pipes.
 - O perfil AppContainer é persistente no Windows e o PoC não o remove automaticamente.
 - A implementação de P/Invoke é experimental e precisa de revisão de ABI, arquitetura x64/ARM64 e tratamento de erros antes de qualquer reutilização.
