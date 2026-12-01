@@ -297,3 +297,18 @@ Este arquivo acompanha o processo completo. Atualizar os estados durante cada et
 - O resultado não é considerado evidência suficiente de bloqueio esperado; não ampliar permissões nem alterar o Job Object por suposição.
 - Adicionado diagnóstico que converte `error.code` em exit codes distintos, permitindo observar o mapeamento sem depender de stdout/stderr do processo isolado.
 - Próxima ação: executar o diagnóstico em Windows, identificar o código real e revisar o comportamento Win32/libuv antes de decidir o critério de aprovação.
+
+
+### 2026-12-01 — Diagnóstico da vida útil de processos descendentes no Job Object
+
+**Status:** Em desenvolvimento — diagnóstico atualizado em branch própria; CI e execução manual aguardando interpretação do status de saída do processo filho.
+
+- PR #28 e PR #29 foram verificadas como integradas em `homologa`; PR #29 tem merge commit `1398f3ed3642e13a9090b0db87e1e6d3d98da90d`.
+- O CI da PR #29 registrou `CHILD_EXIT_CODE=1` no teste descendente. O script anterior chamava `child.kill()` imediatamente no evento `spawn`; portanto, esse código só comprovava que a chamada de criação retornou um processo, não que o filho permaneceu ativo nem que escapou do Job Object.
+- A execução manual do usuário retornou `CHILD_EXIT_CODE=15`, correspondente a `ENOENT` no mapeamento do Node.js. Esse resultado permanece inconclusivo e requer repetição com caminho de Node explicitamente definido e diagnóstico de erro ampliado.
+- A documentação oficial da Microsoft confirma que processos filhos criados por membros de um Job Object são associados ao mesmo Job por padrão, salvo breakaway, e que exceder o limite de processos ativos causa encerramento do processo e falha de associação.
+- Atualizado o teste para manter o processo descendente ativo por cinco segundos e aguardar seu evento `exit`, sem encerrá-lo artificialmente no evento `spawn`.
+- O teste codifica o resultado do filho no exit code do processo Node principal para permitir diagnóstico pelo launcher, que ainda não redireciona stdout/stderr.
+- Nenhuma capability, ACL, permissão ou limite de Job Object foi alterado.
+- Nenhuma integração ao aplicativo principal foi realizada.
+- Próxima validação: executar o novo teste no CI Windows e localmente; identificar o código de saída real do descendente antes de definir o critério final de aprovação.
