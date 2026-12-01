@@ -112,21 +112,30 @@ O fixture é criado no mesmo volume do diretório temporário, condição necess
 
 Esta validação não cobre symbolic links, junctions, mount points, reparse points em geral ou outras técnicas de redirecionamento de caminho.
 
-## Teste negativo: criação de processos descendentes
+## Diagnóstico: criação de processos descendentes
 
-O Job Object é configurado com `JOB_OBJECT_LIMIT_ACTIVE_PROCESS` e limite de um processo. Como o runtime Node.js já ocupa esse único slot, uma tentativa de iniciar outro processo deve ser recusada pelo Windows.
+A primeira tentativa de validar o bloqueio de processos filhos terminou com código de saída 2 no Node.js. Isso significa que ocorreu um evento `error`, mas o código `error.code` não estava entre os valores inicialmente aceitos. Não classificar esse resultado como sucesso nem ampliar permissões.
 
-O CI executa um script Node.js que tenta iniciar uma segunda instância de `process.execPath`. O teste considera sucesso somente quando o evento `error` contém `EACCES`, `EPERM` ou `EAGAIN` (mapeamentos possíveis da recusa do Windows/libuv). Se o evento `spawn` ocorrer, a tentativa foi permitida e o teste falha. Erros diferentes também falham.
+Para identificar o mapeamento Windows/libuv, o script de diagnóstico converte o código recebido em um exit code observável pelo launcher:
 
-Para repetir manualmente no PowerShell:
+| Exit code do processo Node.js | `error.code` |
+|---:|---|
+| 10 | EACCES |
+| 11 | EPERM |
+| 12 | EAGAIN |
+| 13 | UNKNOWN |
+| 14 | EINVAL |
+| 15 | ENOENT |
+| 16 | EMFILE |
+| 17 | ENFILE |
+| 18 | ENOSYS |
+| 19 | ENOTSUP |
+| 20 | EPIPE |
+| 21 | ECONNREFUSED |
+| 99 | Outro código ou código ausente |
+| 1 | O evento `spawn` ocorreu: processo filho criado |
 
-```powershell
-$nodePath = (Get-Command node.exe).Source
-$script = "const {spawn}=require('node:child_process');const child=spawn(process.execPath,['--version'],{stdio:'ignore',windowsHide:true});child.once('error',e=>process.exit(['EACCES','EPERM','EAGAIN'].includes(e.code)?0:2));child.once('spawn',()=>{child.kill();process.exit(1)});"
-dotnet run --project .\\experiments\\windows-sandbox\\WindowsSandbox.Poc.csproj -c Release -- "$nodePath" -e $script
-```
-
-O resultado esperado é `APP_CONTAINER_VERIFIED=true`, `JOB_OBJECT_VERIFIED=true`, `OPTIONAL_CAPABILITIES=0` e `CHILD_EXIT_CODE=0`. Esse teste valida somente a recusa dessa tentativa de criação de processo sob o limite atual do Job Object; não prova bloqueio de todas as formas de execução indireta, native addons, FFI ou outros mecanismos.
+O CI executa esse diagnóstico separadamente e não o considera aprovação do bloqueio. A saída deve ser correlacionada com o exit code do launcher para determinar o próximo ajuste. O resultado final só será aprovado quando o bloqueio for explicado e validado por evidência.
 
 ## Limitações conhecidas deste estágio
 

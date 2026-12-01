@@ -287,18 +287,13 @@ Este arquivo acompanha o processo completo. Atualizar os estados durante cada et
 - Limites: o teste não cobre symbolic links, junctions, mount points, todos os reparse points, IPC, rede ou processos descendentes.
 - Próxima validação: build e execução no runner Windows e repetição manual. Se a criação do hard link falhar, investigar a causa nativa sem ignorar o teste nem ampliar permissões.
 
-### 2026-12-01 — Teste negativo de criação de processos descendentes
 
-**Status:** Em desenvolvimento — teste automatizado adicionado em branch própria; CI e execução manual Windows pendentes.
+### 2026-12-01 — Diagnóstico do erro de criação de processo descendente
 
-- PR #26 foi verificada como integrada em `homologa`; os workflows Continuous Integration (run #32) e Backend - .NET MAUI (run #22) terminaram com sucesso.
-- A confirmação manual do usuário concluiu a validação da allowlist explícita de filesystem.
-- O CI da PR #26 também executa o teste de hard link: o Node.js tenta ler um hard link localizado dentro de `allowed`, mas cujo arquivo de origem está fora da allowlist; a operação deve ser negada.
-- A próxima validação exercita o limite `JOB_OBJECT_LIMIT_ACTIVE_PROCESS` já configurado com valor 1.
-- O Node.js tenta iniciar uma segunda instância de `process.execPath`; o teste só passa se o evento de criação for recusado com um código de erro esperado pelo libuv (`EACCES`, `EPERM` ou `EAGAIN`).
-- Se o evento `spawn` ocorrer, a criação foi permitida e o teste falha; erros inesperados também falham.
-- Nenhuma capability, ACL ou permissão adicional foi concedida; nenhuma alteração no aplicativo principal foi realizada.
-- Limite da evidência: valida a tentativa de criação de um processo filho sob o limite atual do Job Object, não todos os mecanismos indiretos de execução.
-- README e CI documentam a validação e o comando manual.
-- Próxima validação: CI Windows e execução manual; se o código de erro observado não estiver na lista esperada, inspecionar a falha específica antes de ajustar o teste ou o limite.
+**Status:** Em desenvolvimento — primeira tentativa falhou localmente e no CI Windows; diagnóstico do código Node.js pendente.
 
+- O teste inicial de `child_process.spawn` terminou com código 2, indicando evento `error` com `error.code` diferente de `EACCES`, `EPERM` e `EAGAIN`.
+- O CI Windows também falhou na etapa de criação de processo descendente; os testes anteriores do mesmo job passaram.
+- O resultado não é considerado evidência suficiente de bloqueio esperado; não ampliar permissões nem alterar o Job Object por suposição.
+- Adicionado diagnóstico que converte `error.code` em exit codes distintos, permitindo observar o mapeamento sem depender de stdout/stderr do processo isolado.
+- Próxima ação: executar o diagnóstico em Windows, identificar o código real e revisar o comportamento Win32/libuv antes de decidir o critério de aprovação.
