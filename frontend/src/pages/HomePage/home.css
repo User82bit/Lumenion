@@ -2,7 +2,7 @@
     display: flex;
     flex-direction: row;
     transform: translateY(2px);
-    margin-left: 20px;
+    margin-left: 15px;
 }
 
 .home-button-group button.active-tab {
