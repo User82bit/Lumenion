@@ -18,6 +18,7 @@ import MainContent from './sub-components/MainContent/MainContent';
 import CreateWindow from './sub-components/CreateWindows/CreateWindow';
 import { saveProjectContext } from '../../services/project-core';
 import { persistProjectManifest } from '../../services/project-disk-store';
+import { reconcileProjectsWithDisk } from '../../services/project-reconciliation';
 import { applyProjectTemplate, type ProjectTemplateId } from '../../services/project-templates';
 
 type ActiveGroup = 'files' | 'extension' | null;
@@ -86,11 +87,34 @@ export default function HomePage() {
   // ⚡ Lista de projetos, carregada do storage (persistente por id)
   const [projectsList, setProjectsList] = useState<StoredProject[]>([]);
 
-  const { SelectLightFile, ExportLightFile, CriarPastaDoProjeto, SalvarManifestoProjeto } = useBridge();
+  const { SelectLightFile, ExportLightFile, CriarPastaDoProjeto, SalvarManifestoProjeto, LerManifestoProjeto } = useBridge();
 
-  // 📥 Carrega os projetos já salvos assim que a Home monta
+  // 📥 Reconcilia o índice local com project.manifest antes de exibir a lista.
   useEffect(() => {
-    setProjectsList(getAllProjects());
+    let active = true;
+
+    const loadProjects = async () => {
+      const localProjects = getAllProjects();
+      setProjectsList(localProjects);
+
+      try {
+        const result = await reconcileProjectsWithDisk({
+          LerManifestoProjeto,
+          SalvarManifestoProjeto,
+        });
+        if (!active) return;
+
+        setProjectsList(result.projects);
+        if (result.errors.length > 0) {
+          console.warn('Alguns projetos não puderam ser reconciliados com o disco:', result.errors);
+        }
+      } catch (error) {
+        console.error('Falha ao reconciliar projetos com o disco; mantendo o índice local:', error);
+      }
+    };
+
+    void loadProjects();
+    return () => { active = false; };
   }, []);
 
   const resetForm = () => {
