@@ -401,3 +401,17 @@ Este arquivo acompanha o processo completo. Atualizar os estados durante cada et
 - A evidência agora confirma associação efetiva do descendente ao Job Object, mas não confirma enforcement do limite ativo 1. Não alterar permissões, ACLs, capabilities ou flags até isolar a causa.
 - Próxima etapa: criar um teste nativo controlado que tente associar explicitamente um segundo processo suspenso ao Job após o processo principal já ocupar o único slot. Registrar retorno e erro Win32 de `AssignProcessToJobObject`, consultar a lista de PIDs antes/depois e comparar com a criação automática de descendentes via Node/libuv. Isso separa a aplicação do limite na associação explícita da herança automática no processo filho.
 - Nenhuma integração ao aplicativo principal foi realizada.
+
+
+### 2026-12-01 — Diagnóstico de associação explícita sob limite ativo 1
+
+**Status:** Em desenvolvimento — teste nativo adicionado em branch própria; CI Windows e execução manual pendentes.
+
+- A validação anterior observou o PID de um descendente Node na lista do Job Object, embora o limite efetivo lido de volta fosse 1. A causa ainda não foi isolada.
+- Adicionado o modo `--job-assignment-probe`: com o processo principal suspenso e já associado ao Job, cria um segundo processo com o mesmo atributo AppContainer, também suspenso e inicialmente fora do Job.
+- O launcher tenta associar explicitamente o segundo processo ao mesmo Job usando `AssignProcessToJobObject`, captura o erro Win32 imediatamente em caso de falha, verifica `IsProcessInJob` e consulta a lista de PIDs.
+- O segundo processo nunca é retomado; o launcher o encerra antes de retomar o processo principal. O teste não aumenta limites, capabilities, ACLs ou permissões.
+- A saída distingue sucesso da chamada, código Win32, membership por `IsProcessInJob` e presença do PID na lista.
+- O CI Windows executa o probe e exige que a segunda associação seja recusada; também exige que o segundo processo não apareça como membro.
+- Nenhuma integração ao aplicativo principal foi realizada.
+- Próxima validação: CI Windows e execução manual no Windows do usuário; comparar a associação explícita com a criação automática de descendentes via Node/libuv.
