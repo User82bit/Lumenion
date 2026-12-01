@@ -161,10 +161,23 @@ export function replaceProjectFromManifest(id: number, manifest: ProjectManifest
     }
     assertProjectDimensionUnchanged(existing.manifest.structure.dimension, manifest.structure.dimension);
 
+    const validTemplateIds: ProjectTemplateId[] = [
+        '2d-platformer', '2d-top-down', '2d-strategy',
+        '3d-first-person', '3d-third-person', '3d-strategy', 'custom',
+    ];
+    const requestedTemplate = manifest.structure.templateId as ProjectTemplateId;
+    const templateMatchesDimension =
+        (requestedTemplate.startsWith('2d-') && manifest.structure.dimension === '2D')
+        || (requestedTemplate.startsWith('3d-') && manifest.structure.dimension === '3D')
+        || requestedTemplate === 'custom';
+    const templateId = validTemplateIds.includes(requestedTemplate) && templateMatchesDimension
+        ? requestedTemplate
+        : 'custom';
+
     const config: ProjectConfig = {
         dimension: manifest.structure.dimension,
         scriptingMode: manifest.structure.scriptingMode,
-        templateId: (manifest.structure.templateId as ProjectTemplateId) ?? 'custom',
+        templateId,
         resolutionWidth: manifest.settings.display.resolutionWidth,
         resolutionHeight: manifest.settings.display.resolutionHeight,
         vsync: manifest.settings.display.vsync,
