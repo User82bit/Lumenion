@@ -13,7 +13,7 @@ export interface ProjectManifestBridge {
 export async function persistProjectManifest(
     folderPath: string | undefined,
     manifest: ProjectManifest,
-    bridge: ProjectManifestBridge,
+    bridge: Pick<ProjectManifestBridge, 'SalvarManifestoProjeto'>,
 ): Promise<string> {
     if (!folderPath) {
         throw new Error('O projeto não possui uma pasta física associada.');
