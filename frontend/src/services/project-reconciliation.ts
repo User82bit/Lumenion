@@ -99,7 +99,7 @@ export async function rebuildProjectIndexFromDisk(
     const errors: ProjectReconciliationResult['errors'] = [];
 
     const directories = await bridge.ListarProjetosNoDisco();
-    const manifestsById = new Map<string, Array<{ folderPath: string; manifest: NonNullable<Awaited<ReturnType<typeof readProjectManifest>>> }>>();
+    const manifestsById = new Map<string, Array<{ folderPath: string; scriptingMode: 'csharp' | 'lumen'; manifest: NonNullable<Awaited<ReturnType<typeof readProjectManifest>>> }>>();
 
     for (const directory of directories) {
         try {
@@ -109,7 +109,7 @@ export async function rebuildProjectIndexFromDisk(
                 continue;
             }
             const entries = manifestsById.get(manifest.identity.id) ?? [];
-            entries.push({ folderPath: directory.folderPath, manifest });
+            entries.push({ folderPath: directory.folderPath, scriptingMode: directory.scriptingMode, manifest });
             manifestsById.set(manifest.identity.id, entries);
         } catch (error) {
             errors.push({
@@ -131,13 +131,17 @@ export async function rebuildProjectIndexFromDisk(
             continue;
         }
 
-        const { folderPath, manifest } = entries[0];
+        const { folderPath, scriptingMode, manifest } = entries[0];
         if (projectId < 1 || String(projectId) !== manifestId) {
             errors.push({ projectId: -1, message: `O manifesto em "${folderPath}" contém um ID inválido.` });
             continue;
         }
 
         try {
+            if (manifest.structure.scriptingMode !== scriptingMode) {
+                throw new Error('O modo de programação do manifesto não corresponde à categoria da pasta física.');
+            }
+
             const localProject = getProject(projectId);
             if (localProject?.folderPath
                 && localProject.folderPath.toLowerCase() !== folderPath.toLowerCase()) {
