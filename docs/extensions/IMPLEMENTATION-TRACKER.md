@@ -1,7 +1,7 @@
 # Acompanhamento — Sistema de Extensões
 
 **Status geral:** Em desenvolvimento  
-**Branch de documentação:** `docs/extensions-ipc-auth`  
+**Branch de documentação:** `docs/extensions-ipc-contract`  
 **Branch de homologação:** `homologa`
 
 Este arquivo acompanha o processo completo. Atualizar os estados durante cada etapa; não marcar uma etapa como concluída sem evidência.
@@ -28,8 +28,10 @@ Este arquivo acompanha o processo completo. Atualizar os estados durante cada et
 | Definição de dependências e exports | Concluído | Dependências obrigatórias/opcionais e exports privados/internos/públicos via proxy controlado. |
 | Definição do runtime e isolamento | Concluído | Node.js + V8; processo separado por extensão, supervisionado pelo Host C#. |
 | Definição do IPC | Concluído | Windows Named Pipes + JSON-RPC 2.0; canais por extensão e mediação pelo Host C#. |
+| Definição do versionamento do contrato IPC | Concluído | Opção A aprovada: JSON-RPC 2.0 permanece estável; metadados versionados do Lumenion, schemas por módulo e negociação de compatibilidade no estabelecimento do canal. |
 | Definição do modelo de autenticação IPC | Concluído | Opção A aprovada: ACL do Windows + verificação do PID do processo supervisionado + handshake criptográfico com nonce de uso único. |
 | Especificação técnica da autenticação IPC | Não iniciado | Definir algoritmos/parâmetros, gestão de credenciais, formato do handshake, ACLs, vínculo PID/instância, anti-hijacking, expiração e reconexão. |
+| Especificação do envelope e negociação de contrato IPC | Não iniciado | Definir schema definitivo dos metadados, negociação de versões, incompatibilidades, erros, notificações, correlação e limites de mensagens. |
 | Definição dos limites de recursos | Concluído | Limites globais e individuais configuráveis. |
 | Definição de compatibilidade | Concluído | Resolver adaptativo com aliases oficiais e desativação localizada de operações incompatíveis. |
 | Definição da entrega gradual da API | Concluído | Três fases de módulos registradas na especificação. |
@@ -46,6 +48,19 @@ Este arquivo acompanha o processo completo. Atualizar os estados durante cada et
 | PR para `homologa` | Não iniciado | PR aberto com resumo, testes, riscos e documentação. |
 
 ## Registro de trabalho
+
+### 2026-12-01 — Versionamento do contrato IPC
+
+**Status:** Concluído — decisão arquitetural registrada; especificação detalhada pendente.
+
+- Aprovado JSON-RPC 2.0 com metadados versionados próprios do Lumenion.
+- A versão JSON-RPC permanece independente da versão do contrato da plataforma.
+- Contratos e schemas serão versionados por módulo.
+- Host e runtime negociarão compatibilidade durante o estabelecimento do canal, antes das chamadas normais.
+- Os nomes dos métodos não precisam incorporar a versão do módulo.
+- Os exemplos registrados na arquitetura são ilustrativos; o schema definitivo, erros, notificações, correlação e limites permanecem pendentes.
+- Nenhuma alteração em código de produto foi realizada.
+
 
 ### 2026-11-27 — Registro inicial das decisões arquiteturais
 
