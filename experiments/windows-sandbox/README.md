@@ -15,7 +15,7 @@ Validar a sequência nativa mínima antes de adicionar Node.js e IPC:
 5. Verificar o token AppContainer e a associação ao Job Object antes de retomar a thread primária.
 6. Aguardar o processo e registrar o código de saída.
 
-O executável padrão é `whoami.exe`, localizado no diretório System32. Ele é usado apenas para validar a criação e execução de um processo básico no perfil isolado.
+O executável padrão é `whoami.exe`, localizado no diretório System32, sem argumentos. O modo `/all` não é usado no smoke test inicial porque enumera informações adicionais do token e pode falhar por restrições que não invalidam a criação do processo.
 
 ## Pré-requisitos
 
