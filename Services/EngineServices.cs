@@ -246,14 +246,22 @@ public class EngineService
             Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments),
             "Lumenion Projects"
         ));
-        var allowedPrefix = projectsRoot.TrimEnd(Path.DirectorySeparatorChar) + Path.DirectorySeparatorChar;
         var fullPath = Path.GetFullPath(projectDirectory);
+        var allowedParents = new[]
+        {
+            Path.GetFullPath(Path.Combine(projectsRoot, "CSharp")),
+            Path.GetFullPath(Path.Combine(projectsRoot, "LumenScript")),
+        };
+        var parentPath = Path.GetFullPath(Path.GetDirectoryName(fullPath) ?? string.Empty);
 
-        if (!fullPath.StartsWith(allowedPrefix, StringComparison.OrdinalIgnoreCase))
-            throw new UnauthorizedAccessException("O caminho informado não pertence à pasta de projetos do Lumenion.");
+        if (!allowedParents.Any(parent => string.Equals(parent, parentPath, StringComparison.OrdinalIgnoreCase)))
+            throw new UnauthorizedAccessException("O caminho informado não é uma pasta direta de projeto do Lumenion.");
 
         if (!Directory.Exists(fullPath))
             throw new DirectoryNotFoundException("A pasta do projeto não existe.");
+
+        if ((File.GetAttributes(fullPath) & FileAttributes.ReparsePoint) != 0)
+            throw new UnauthorizedAccessException("Pastas de projeto que redirecionam para outro local não são aceitas.");
 
         return fullPath;
     }
@@ -306,6 +314,9 @@ public class EngineService
 
         if (!File.Exists(manifestPath))
             return null;
+
+        if ((File.GetAttributes(manifestPath) & FileAttributes.ReparsePoint) != 0)
+            throw new UnauthorizedAccessException("O arquivo project.manifest não pode ser um link para outro local.");
 
         var fileInfo = new FileInfo(manifestPath);
         if (fileInfo.Length > MaxProjectManifestBytes)
