@@ -1,39 +1,37 @@
-﻿using System;
-using System.Collections.Generic;
-using System.Text;
-
-
 namespace Lumenion.Services
 {
-    internal class resolve 
+    /// <summary>Resultado serializável de uma execução de comando.</summary>
+    public sealed class CommandResult
     {
-        int code;
-        string message;
+        public int Code { get; set; }
+        public string Message { get; set; } = string.Empty;
     }
+
     public class ExtensionsService
     {
-        public static resolve WriteCMD(string command)
+        public static CommandResult WriteCMD(string command)
         {
-            var result = new resolve();
+            var result = new CommandResult();
             try
             {
-                System.Diagnostics.ProcessStartInfo procStartInfo =
-                    new System.Diagnostics.ProcessStartInfo("cmd", "/c " + command);
-                procStartInfo.RedirectStandardOutput = true;
-                procStartInfo.UseShellExecute = false;
-                procStartInfo.CreateNoWindow = true;
-                System.Diagnostics.Process proc = new System.Diagnostics.Process();
-                proc.StartInfo = procStartInfo;
-                proc.Start();
-                string resultCMD = proc.StandardOutput.ReadToEnd();
-                result.code = 0;
-                result.message = resultCMD;
+                var processStartInfo = new System.Diagnostics.ProcessStartInfo("cmd", "/c " + command)
+                {
+                    RedirectStandardOutput = true,
+                    UseShellExecute = false,
+                    CreateNoWindow = true,
+                };
+                using var process = new System.Diagnostics.Process { StartInfo = processStartInfo };
+                process.Start();
+                result.Message = process.StandardOutput.ReadToEnd();
+                process.WaitForExit();
+                result.Code = process.ExitCode;
             }
-            catch (Exception objException)
+            catch (Exception exception)
             {
-                result.code = 1;
-                result.message = objException.Message;
+                result.Code = 1;
+                result.Message = exception.Message;
             }
+
             return result;
         }
     }
