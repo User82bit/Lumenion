@@ -89,5 +89,27 @@ export function useBridge() {
         );
     };
 
-    return { SelectLightFile, ExportLightFile, CriarPastaDoProjeto, LerArvoreDoProjeto };
+
+    // 5. Grava o manifesto versionado na raiz física do projeto.
+    const SalvarManifestoProjeto = async (caminhoPasta: string, manifestoJson: string): Promise<string> => {
+        await aguardarDotNet();
+        return await (window as any).DotNet.invokeMethodAsync(
+            'Lumenion',
+            'SalvarManifestoProjeto',
+            caminhoPasta,
+            manifestoJson
+        );
+    };
+
+    // 6. Lê o manifesto físico; null significa que o projeto ainda não possui arquivo.
+    const LerManifestoProjeto = async (caminhoPasta: string): Promise<string | null> => {
+        await aguardarDotNet();
+        return await (window as any).DotNet.invokeMethodAsync(
+            'Lumenion',
+            'LerManifestoProjeto',
+            caminhoPasta
+        );
+    };
+
+    return { SelectLightFile, ExportLightFile, CriarPastaDoProjeto, LerArvoreDoProjeto, SalvarManifestoProjeto, LerManifestoProjeto };
 }
