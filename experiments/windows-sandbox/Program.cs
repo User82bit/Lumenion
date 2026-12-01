@@ -15,6 +15,7 @@ internal static class Program
     private const uint TokenQuery = 0x0008;
     private const uint WaitObject0 = 0;
     private const uint WaitTimeout = 258;
+    private const int JobObjectBasicAccountingInformation = 1;
     private const int ErrorAlreadyExistsHResult = unchecked((int)0x800700B7);
     private static string CurrentStage = "startup";
 
@@ -57,6 +58,25 @@ internal static class Program
             string nativeCode = exception is Win32Exception win32 ? $" (Win32={win32.NativeErrorCode}, 0x{win32.NativeErrorCode:X8})" : string.Empty;
             Console.Error.WriteLine($"POC_FAILED at [{CurrentStage}]: {exception.GetType().Name}{nativeCode}: {exception.Message}");
             return 1;
+        }
+    }
+
+    private static JOBOBJECT_BASIC_ACCOUNTING_INFORMATION QueryJobAccounting(IntPtr job)
+    {
+        int size = Marshal.SizeOf<JOBOBJECT_BASIC_ACCOUNTING_INFORMATION>();
+        IntPtr buffer = Marshal.AllocHGlobal(size);
+        try
+        {
+            CurrentStage = "QueryInformationJobObject";
+            if (!NativeMethods.QueryInformationJobObject(
+                job, JobObjectBasicAccountingInformation, buffer, (uint)size, IntPtr.Zero))
+                throw new Win32Exception(Marshal.GetLastWin32Error());
+
+            return Marshal.PtrToStructure<JOBOBJECT_BASIC_ACCOUNTING_INFORMATION>(buffer);
+        }
+        finally
+        {
+            Marshal.FreeHGlobal(buffer);
         }
     }
 
@@ -239,17 +259,42 @@ internal static class Program
                 throw new Win32Exception(Marshal.GetLastWin32Error());
 
             CurrentStage = "WaitForSingleObject";
-            uint waitResult = NativeMethods.WaitForSingleObject(processInfo.Process, 30_000);
-            if (waitResult == WaitTimeout)
+            uint maxActiveProcesses = 0;
+            uint maxTerminatedProcesses = 0;
+            int elapsedMilliseconds = 0;
+            while (true)
             {
-                NativeMethods.TerminateJobObject(job, 124);
-                NativeMethods.WaitForSingleObject(processInfo.Process, 5_000);
-                processFinished = true;
-                throw new TimeoutException("O processo excedeu 30 segundos e o Job Object foi encerrado.");
+                uint waitResult = NativeMethods.WaitForSingleObject(processInfo.Process, 100);
+
+                CurrentStage = "QueryInformationJobObject";
+                JOBOBJECT_BASIC_ACCOUNTING_INFORMATION accounting = QueryJobAccounting(job);
+                maxActiveProcesses = Math.Max(maxActiveProcesses, accounting.ActiveProcesses);
+                maxTerminatedProcesses = Math.Max(maxTerminatedProcesses, accounting.TotalTerminatedProcesses);
+
+                if (waitResult == WaitObject0)
+                {
+                    processFinished = true;
+                    break;
+                }
+
+                if (waitResult != WaitTimeout)
+                    throw new Win32Exception(Marshal.GetLastWin32Error());
+
+                elapsedMilliseconds += 100;
+                if (elapsedMilliseconds >= 30_000)
+                {
+                    NativeMethods.TerminateJobObject(job, 124);
+                    NativeMethods.WaitForSingleObject(processInfo.Process, 5_000);
+                    processFinished = true;
+                    throw new TimeoutException("O processo excedeu 30 segundos e o Job Object foi encerrado.");
+                }
             }
-            if (waitResult != WaitObject0)
-                throw new Win32Exception(Marshal.GetLastWin32Error());
-            processFinished = true;
+
+            JOBOBJECT_BASIC_ACCOUNTING_INFORMATION finalAccounting = QueryJobAccounting(job);
+            maxActiveProcesses = Math.Max(maxActiveProcesses, finalAccounting.ActiveProcesses);
+            maxTerminatedProcesses = Math.Max(maxTerminatedProcesses, finalAccounting.TotalTerminatedProcesses);
+            Console.WriteLine($"JOB_ACTIVE_PROCESSES_MAX={maxActiveProcesses}");
+            Console.WriteLine($"JOB_TOTAL_TERMINATED_PROCESSES={maxTerminatedProcesses}");
 
             CurrentStage = "GetExitCodeProcess";
             if (!NativeMethods.GetExitCodeProcess(processInfo.Process, out uint exitCode))
@@ -338,6 +383,19 @@ internal struct PROCESS_INFORMATION
 }
 
 [StructLayout(LayoutKind.Sequential)]
+internal struct JOBOBJECT_BASIC_ACCOUNTING_INFORMATION
+{
+    public long TotalUserTime;
+    public long TotalKernelTime;
+    public long ThisPeriodTotalUserTime;
+    public long ThisPeriodTotalKernelTime;
+    public uint TotalPageFaultCount;
+    public uint TotalProcesses;
+    public uint ActiveProcesses;
+    public uint TotalTerminatedProcesses;
+}
+
+[StructLayout(LayoutKind.Sequential)]
 internal struct JOBOBJECT_BASIC_LIMIT_INFORMATION
 {
     public long PerProcessUserTimeLimit;
@@ -394,6 +452,10 @@ internal static class NativeMethods
 
     [DllImport("kernel32.dll", SetLastError = true, CharSet = CharSet.Unicode)]
     internal static extern IntPtr CreateJobObject(IntPtr jobAttributes, string? name);
+
+    [DllImport("kernel32.dll", SetLastError = true)]
+    internal static extern bool QueryInformationJobObject(
+        IntPtr job, int informationClass, IntPtr information, uint informationLength, IntPtr returnLength);
 
     [DllImport("kernel32.dll", SetLastError = true)]
     internal static extern bool SetInformationJobObject(
