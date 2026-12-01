@@ -212,3 +212,19 @@ Interpretação do accounting, conforme a documentação oficial da Microsoft:
 Na execução manual de 2026-12-01, `TotalProcesses=2`, `ActiveProcessesMax=1`, `TotalTerminatedProcesses=0` e o filho terminou normalmente. Isso comprova a execução do filho e uma segunda tentativa/associação contabilizada, mas ainda não permite afirmar se a associação foi aceita ou recusada pelo limite. A política de limite permanece sob investigação.
 
 A instrumentação não altera flags, limites, ACLs ou capabilities.
+
+
+### Observação de PIDs efetivamente presentes no Job Object
+
+Para complementar o accounting, o launcher consulta `QueryInformationJobObject(JobObjectBasicProcessIdList)` (classe `JobObjectBasicProcessIdList`) a cada 50 ms enquanto o processo principal está ativo. O buffer é ampliado quando a API informa `ERROR_INSUFFICIENT_BUFFER` ou quando a quantidade atribuída excede a quantidade retornada.
+
+Saídas adicionadas:
+
+- `JOB_PROCESS_IDS_MAX_COUNT`: maior quantidade de PIDs retornada em uma consulta durante a execução.
+- `JOB_PROCESS_IDS_SEEN`: união dos PIDs observados ao longo das consultas.
+- `JOB_DESCENDANT_PID_OBSERVED`: indica se algum PID diferente do processo principal apareceu na lista do Job.
+- `JOB_PROCESS_IDS_FINAL_COUNT` e `JOB_PROCESS_IDS_FINAL`: lista retornada após o processo principal terminar; normalmente pode estar vazia nesse momento.
+
+O CI mantém um processo Node.js descendente por até cinco segundos, mas encerra o processo pai com sucesso tanto no evento `error` quanto no evento `exit`. Essa etapa é diagnóstica: o resultado é interpretado pelos PIDs observados e pelos contadores do Job, não pelo exit code do processo principal. Se `JOB_DESCENDANT_PID_OBSERVED=true`, há evidência direta de que o PID esteve na lista do Job durante uma amostra. Se for `false`, isso não prova por si só que a associação foi recusada: correlacionar com os contadores e a duração do descendente.
+
+A consulta é uma fotografia instantânea; um processo muito breve ainda pode não ser observado. O teste de cinco segundos reduz essa possibilidade. Nenhuma configuração de limite, flag, ACL, capability ou permissão é alterada por essa instrumentação.
