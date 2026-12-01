@@ -591,6 +591,7 @@ Os itens abaixo não devem ser considerados aprovados por inferência:
 - política exata de ativação automática e callbacks de ciclo de vida;
 - schemas definitivos de detalhes de erro por módulo, política de retry/backoff de chamadas de negócio, notificações e regras de correlação; o transporte IPC, seus limites iniciais, timeouts, cancelamento, filas e recuperação estão especificados na seção 7.6;
 - estratégia de armazenamento de permissões e histórico/auditoria;
+- prova de conceito e revisão de segurança do sandbox Windows, incluindo validação do AppContainer com Node.js/libuv/Named Pipes e execução dos testes negativos do [modelo de ameaças](SECURITY-THREAT-MODEL.md);
 - política de atualização, rollback e recuperação de falhas.
 
 ## 15. Estado da especificação
