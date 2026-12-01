@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { useBridge } from '../../hooks/useBridge';
 import SimpleLayout from '../../components/layout/simple-layout/simple-layout';
 import WindowCard from '../../components/window-card/window-card';
@@ -88,6 +88,8 @@ export default function HomePage() {
   const [projectsList, setProjectsList] = useState<StoredProject[]>([]);
 
   const { SelectLightFile, ExportLightFile, CriarPastaDoProjeto, SalvarManifestoProjeto, LerManifestoProjeto } = useBridge();
+  const manifestBridgeRef = useRef({ LerManifestoProjeto, SalvarManifestoProjeto });
+  manifestBridgeRef.current = { LerManifestoProjeto, SalvarManifestoProjeto };
 
   // 📥 Reconcilia o índice local com project.manifest antes de exibir a lista.
   useEffect(() => {
@@ -98,10 +100,7 @@ export default function HomePage() {
       setProjectsList(localProjects);
 
       try {
-        const result = await reconcileProjectsWithDisk({
-          LerManifestoProjeto,
-          SalvarManifestoProjeto,
-        });
+        const result = await reconcileProjectsWithDisk(manifestBridgeRef.current);
         if (!active) return;
 
         setProjectsList(result.projects);
