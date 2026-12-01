@@ -40,7 +40,7 @@ Este arquivo acompanha o processo completo. Atualizar os estados durante cada et
 | Especificação de reconexão e recuperação de runtimes | Concluído | Nova autenticação/negociação por sessão, sem replay automático não idempotente, reinício isolado e circuit breaker. |
 | Especificação do sandbox Windows para runtimes Node.js | Concluído | Política proposta: AppContainer preferencial e obrigatório para execução não confiável, Restricted Token, Job Objects, ACLs isoladas e Node Permission Model complementar; prova de conceito e revisão de segurança pendentes. |
 | Modelo de ameaças e fronteiras de confiança | Revisão | Ativos, atores, 16 cenários de ameaça, controles, riscos residuais e critérios de aceitação registrados em `SECURITY-THREAT-MODEL.md`; revisão especializada e evidências de teste pendentes. |
-| Prova de conceito AppContainer + Job Object | Em desenvolvimento | PRs #21–#23 integradas. Execução manual confirmou Node.js 24 dentro do AppContainer e Job Object, sem capabilities opcionais, com código de saída zero. Próxima validação: timer do event loop/libuv; filesystem, IPC, rede e testes negativos continuam pendentes. |
+| Prova de conceito AppContainer + Job Object | Em desenvolvimento | PRs #21–#24 integradas. Node.js 24 e timer do event loop/libuv passaram manualmente e no CI, sem capabilities opcionais. Próxima validação: negar enumeração do perfil do usuário; filesystem autorizado em diretório isolado, IPC, rede e testes negativos adicionais continuam pendentes. |
 | Definição dos limites de recursos | Concluído | Limites globais e individuais configuráveis. |
 | Definição de compatibilidade | Concluído | Resolver adaptativo com aliases oficiais e desativação localizada de operações incompatíveis. |
 | Definição da entrega gradual da API | Concluído | Três fases de módulos registradas na especificação. |
@@ -238,3 +238,17 @@ Este arquivo acompanha o processo completo. Atualizar os estados durante cada et
 - Não foram adicionadas capabilities, ACLs, acesso de filesystem, rede ou IPC.
 - Limites restantes: o timer não comprova filesystem, IPC, rede, processos descendentes, native addons ou o comportamento completo do libuv.
 - Próxima validação: CI Windows e repetição manual do timer no AppContainer. Depois, planejar um diretório de teste com ACL explícita e mínima para validar leitura/escrita sem expor o perfil do usuário.
+
+
+### 2026-12-01 — Teste negativo de acesso ao perfil do usuário
+
+**Status:** Em desenvolvimento — teste automatizado preparado em branch própria; CI e execução manual Windows pendentes.
+
+- Recebida confirmação do usuário de que o teste de timer do Node.js/libuv passou.
+- PR #24 verificada como integrada em `homologa`; workflows associados terminaram com sucesso.
+- Adicionado teste Node.js que tenta enumerar o diretório indicado por `USERPROFILE` dentro do AppContainer.
+- O teste considera sucesso somente quando o Windows nega a enumeração com `EACCES` ou `EPERM`; listagem permitida ou erro inesperado gera código de saída diferente de zero.
+- O teste não lê nem modifica arquivos pessoais e não concede ACLs ou capabilities adicionais.
+- README documenta objetivo, comando manual, códigos de saída e limite da evidência.
+- Esta validação cobre somente a enumeração da raiz do perfil; não comprova isolamento completo de todos os caminhos, arquivos, links simbólicos ou recursos.
+- Próxima validação: CI Windows e execução manual. Após confirmação, criar diretório temporário de teste com ACL explícita e mínima para testar leitura/escrita autorizada somente nesse diretório.

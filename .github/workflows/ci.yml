@@ -78,3 +78,10 @@ jobs:
           $nodePath = (Get-Command node.exe).Source
           dotnet run --project .\experiments\windows-sandbox\WindowsSandbox.Poc.csproj --configuration Release --no-build -- "$nodePath" --version
           dotnet run --project .\experiments\windows-sandbox\WindowsSandbox.Poc.csproj --configuration Release --no-build -- "$nodePath" -e "setTimeout(() => process.exit(0), 10)"
+
+      - name: Verify Node.js cannot list the user profile
+        shell: pwsh
+        run: |
+          $nodePath = (Get-Command node.exe).Source
+          $script = "const fs=require('node:fs/promises');const p=process.env.USERPROFILE;if(!p)process.exit(2);fs.readdir(p).then(()=>process.exit(1),e=>process.exit(e.code==='EACCES'||e.code==='EPERM'?0:2));"
+          dotnet run --project .\experiments\windows-sandbox\WindowsSandbox.Poc.csproj --configuration Release --no-build -- "$nodePath" -e $script
