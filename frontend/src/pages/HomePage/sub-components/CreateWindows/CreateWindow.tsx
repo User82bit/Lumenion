@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { IoCloseCircle } from 'react-icons/io5';
-import { type ProjectConfig, type ProjectDimension, type ScriptingMode } from '../../../../services/project-store';
+import { type ProjectConfig, type ScriptingMode } from '../../../../services/project-store';
 import { PROJECT_TEMPLATES, type ProjectTemplateId } from '../../../../services/project-templates';
 import './CreateWindow.css';
 
