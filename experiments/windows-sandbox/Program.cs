@@ -16,6 +16,7 @@ internal static class Program
     private const uint WaitObject0 = 0;
     private const uint WaitTimeout = 258;
     private const int JobObjectBasicAccountingInformation = 1;
+    private const int JobObjectExtendedLimitInformation = 9;
     private const int ErrorAlreadyExistsHResult = unchecked((int)0x800700B7);
     private static string CurrentStage = "startup";
 
@@ -73,6 +74,25 @@ internal static class Program
                 throw new Win32Exception(Marshal.GetLastWin32Error());
 
             return Marshal.PtrToStructure<JOBOBJECT_BASIC_ACCOUNTING_INFORMATION>(buffer);
+        }
+        finally
+        {
+            Marshal.FreeHGlobal(buffer);
+        }
+    }
+
+    private static JOBOBJECT_EXTENDED_LIMIT_INFORMATION QueryJobLimits(IntPtr job)
+    {
+        int size = Marshal.SizeOf<JOBOBJECT_EXTENDED_LIMIT_INFORMATION>();
+        IntPtr buffer = Marshal.AllocHGlobal(size);
+        try
+        {
+            CurrentStage = "QueryInformationJobObject(ExtendedLimitInformation)";
+            if (!NativeMethods.QueryInformationJobObject(
+                job, JobObjectExtendedLimitInformation, buffer, (uint)size, IntPtr.Zero))
+                throw new Win32Exception(Marshal.GetLastWin32Error());
+
+            return Marshal.PtrToStructure<JOBOBJECT_EXTENDED_LIMIT_INFORMATION>(buffer);
         }
         finally
         {
@@ -254,13 +274,24 @@ internal static class Program
             Console.WriteLine($"EXECUTABLE={executable}");
             Console.WriteLine("OPTIONAL_CAPABILITIES=0");
 
+            // Read back the effective Job configuration and accounting while the
+            // assigned process is still suspended. This also validates that the
+            // accounting query observes the launcher process itself.
+            JOBOBJECT_EXTENDED_LIMIT_INFORMATION effectiveLimits = QueryJobLimits(job);
+            JOBOBJECT_BASIC_ACCOUNTING_INFORMATION assignedAccounting = QueryJobAccounting(job);
+            Console.WriteLine($"JOB_ACTIVE_PROCESS_LIMIT_EFFECTIVE={effectiveLimits.BasicLimitInformation.ActiveProcessLimit}");
+            Console.WriteLine($"JOB_LIMIT_FLAGS_EFFECTIVE=0x{effectiveLimits.BasicLimitInformation.LimitFlags:X8}");
+            Console.WriteLine($"JOB_TOTAL_PROCESSES_AT_ASSIGN={assignedAccounting.TotalProcesses}");
+            Console.WriteLine($"JOB_ACTIVE_PROCESSES_AT_ASSIGN={assignedAccounting.ActiveProcesses}");
+            Console.WriteLine($"JOB_TERMINATED_PROCESSES_AT_ASSIGN={assignedAccounting.TotalTerminatedProcesses}");
+
             CurrentStage = "ResumeThread";
             if (NativeMethods.ResumeThread(processInfo.Thread) == uint.MaxValue)
                 throw new Win32Exception(Marshal.GetLastWin32Error());
 
             CurrentStage = "WaitForSingleObject";
-            uint maxActiveProcesses = 0;
-            uint maxTerminatedProcesses = 0;
+            uint maxActiveProcesses = assignedAccounting.ActiveProcesses;
+            uint maxTerminatedProcesses = assignedAccounting.TotalTerminatedProcesses;
             int elapsedMilliseconds = 0;
             while (true)
             {

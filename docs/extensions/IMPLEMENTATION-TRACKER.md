@@ -326,3 +326,18 @@ Este arquivo acompanha o processo completo. Atualizar os estados durante cada et
 - Nenhuma ACL, capability, permissão ou limite foi alterado.
 - Nenhuma integração ao aplicativo principal foi realizada.
 - Próxima validação: CI Windows e execução manual; correlacionar contagem ativa, contador de processos terminados e exit code do filho antes de ajustar a política do Job Object.
+
+
+### 2026-12-01 — Leitura de volta da configuração efetiva do Job Object
+
+**Status:** Em desenvolvimento — instrumentação adicional em branch própria; CI e execução manual pendentes.
+
+- PR #31 foi integrada à `homologa` (merge commit `91e0b4ba864df7ed7a878380a997a87aaba39403`).
+- Nas execuções local e CI enviadas pelo usuário, `JOB_ACTIVE_PROCESSES_MAX=0` e `JOB_TOTAL_TERMINATED_PROCESSES=0`, apesar de o processo principal ter sido associado ao Job Object e executado.
+- O resultado local `CHILD_EXIT_CODE=15` permanece correspondente a `ENOENT`; o resultado CI `CHILD_EXIT_CODE=1` indica que o evento `spawn` ocorreu, mas não comprova sozinho a duração/terminação do filho.
+- Como a contagem ativa também deveria observar o processo principal associado, os valores zerados tornam a própria telemetria inconclusiva. Não devem ser interpretados como prova de que o descendente escapou do Job.
+- Adicionada leitura de volta de `JOBOBJECT_EXTENDED_LIMIT_INFORMATION` para verificar o limite ativo e as flags realmente aplicadas.
+- Adicionados contadores `TotalProcesses`, `ActiveProcesses` e `TotalTerminatedProcesses` imediatamente após a associação do processo e antes de `ResumeThread`.
+- O máximo observado agora parte dos contadores iniciais, evitando descartar a observação feita antes da retomada.
+- Nenhuma ACL, capability, permissão ou limite foi alterado; nenhuma integração ao aplicativo principal foi realizada.
+- Próxima validação: CI Windows e execução manual. Primeiro confirmar accounting inicial do processo principal e readback do limite 1; somente depois retomar a investigação do processo descendente.
