@@ -1,5 +1,6 @@
 import {
     getAllProjects,
+    getProject,
     replaceProjectFromManifest,
     type StoredProject,
 } from './project-store';
@@ -52,14 +53,15 @@ export async function reconcileProjectsWithDisk(
                 throw new Error('O ID do manifesto físico não corresponde ao registro local.');
             }
 
+            const latestLocalProject = getProject(project.id) ?? project;
             const diskUpdatedAt = diskManifest.identity.updatedAt;
-            const localUpdatedAt = project.manifest.identity.updatedAt;
+            const localUpdatedAt = latestLocalProject.manifest.identity.updatedAt;
 
             if (diskUpdatedAt >= localUpdatedAt) {
                 replaceProjectFromManifest(project.id, diskManifest);
                 restoredFromDisk.push(project.id);
             } else {
-                await persistProjectManifest(project.folderPath, project.manifest, bridge);
+                await persistProjectManifest(latestLocalProject.folderPath, latestLocalProject.manifest, bridge);
                 writtenToDisk.push(project.id);
             }
         } catch (error) {
