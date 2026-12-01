@@ -125,7 +125,7 @@ internal static class Program
             {
                 CurrentStage = "CreateFilesystemAllowlist";
                 testDirectory = SandboxTestDirectory.Create(appContainerSid);
-                arguments = $"{arguments} {QuoteWindowsArgument(testDirectory.AllowedDirectory)}";
+                arguments = $"{arguments} {QuoteWindowsArgument(testDirectory.AllowedDirectory)} {QuoteWindowsArgument(testDirectory.HardLinkPath)}";
             }
 
             SECURITY_CAPABILITIES securityCapabilities = new()
