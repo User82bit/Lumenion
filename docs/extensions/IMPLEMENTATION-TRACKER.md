@@ -40,7 +40,7 @@ Este arquivo acompanha o processo completo. Atualizar os estados durante cada et
 | Especificação de reconexão e recuperação de runtimes | Concluído | Nova autenticação/negociação por sessão, sem replay automático não idempotente, reinício isolado e circuit breaker. |
 | Especificação do sandbox Windows para runtimes Node.js | Concluído | Política proposta: AppContainer preferencial e obrigatório para execução não confiável, Restricted Token, Job Objects, ACLs isoladas e Node Permission Model complementar; prova de conceito e revisão de segurança pendentes. |
 | Modelo de ameaças e fronteiras de confiança | Revisão | Ativos, atores, 16 cenários de ameaça, controles, riscos residuais e critérios de aceitação registrados em `SECURITY-THREAT-MODEL.md`; revisão especializada e evidências de teste pendentes. |
-| Prova de conceito AppContainer + Job Object | Em desenvolvimento | PR #21 corrigiu o tamanho do STARTUPINFOEX attribute list e PR #22 simplificou o smoke test. Execução manual já confirmou AppContainer e Job Object; a confirmação explícita do código de saída zero do smoke test precisa permanecer registrada com a saída do usuário. Próximo estágio testa Node.js 24 no mesmo launcher. IPC e testes negativos não implementados. |
+| Prova de conceito AppContainer + Job Object | Em desenvolvimento | PRs #21–#23 integradas. Execução manual confirmou Node.js 24 dentro do AppContainer e Job Object, sem capabilities opcionais, com código de saída zero. Próxima validação: timer do event loop/libuv; filesystem, IPC, rede e testes negativos continuam pendentes. |
 | Definição dos limites de recursos | Concluído | Limites globais e individuais configuráveis. |
 | Definição de compatibilidade | Concluído | Resolver adaptativo com aliases oficiais e desativação localizada de operações incompatíveis. |
 | Definição da entrega gradual da API | Concluído | Três fases de módulos registradas na especificação. |
@@ -224,3 +224,17 @@ Este arquivo acompanha o processo completo. Atualizar os estados durante cada et
 - O teste valida somente o carregamento/inicialização básica do runtime Node.js sem capabilities opcionais; não comprova ainda libuv em cenários de filesystem, IPC, rede ou processos descendentes.
 - Nenhuma ACL ou capability foi ampliada e nenhuma integração ao aplicativo principal foi realizada.
 - Próximas validações: CI Windows; execução local em Windows; se houver falha de acesso ao executável ou DLL, identificar ACL mínima necessária sem conceder acesso geral ao perfil do usuário.
+
+
+### 2026-12-01 — Teste inicial do event loop Node.js/libuv
+
+**Status:** Em desenvolvimento — teste de timer preparado em branch própria; CI e execução Windows pendentes.
+
+- Recebida evidência manual do usuário para Node.js 24 executado pelo launcher: `APP_CONTAINER_VERIFIED=true`, `JOB_OBJECT_VERIFIED=true`, `OPTIONAL_CAPABILITIES=0` e `CHILD_EXIT_CODE=0`.
+- Confirmado que a PR #23 foi integrada em `homologa` e que o workflow associado terminou com sucesso.
+- Adicionado teste automatizado com `node.exe -e "setTimeout(() => process.exit(0), 10)"`, exercitando o event loop temporizado do libuv sem conceder permissões adicionais.
+- Corrigida a composição da linha de comando para preservar argumentos individuais com quoting compatível com as regras do Windows; isso permite transmitir o código JavaScript como um único argumento.
+- O CI executa separadamente o smoke test padrão, a inicialização do Node.js e o timer do libuv.
+- Não foram adicionadas capabilities, ACLs, acesso de filesystem, rede ou IPC.
+- Limites restantes: o timer não comprova filesystem, IPC, rede, processos descendentes, native addons ou o comportamento completo do libuv.
+- Próxima validação: CI Windows e repetição manual do timer no AppContainer. Depois, planejar um diretório de teste com ACL explícita e mínima para validar leitura/escrita sem expor o perfil do usuário.
