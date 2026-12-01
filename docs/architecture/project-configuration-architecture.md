@@ -499,3 +499,26 @@ A interface não expõe ainda controles fictícios para renderização, input, �
 ### Limite funcional dos templates
 
 Os templates atuais apenas aplicam valores aos campos existentes no modelo do projeto. Eles não criam automaticamente cenas, câmeras, personagens, controladores, sistemas de física completos ou mecânicas de jogo. A criação desses elementos depende de etapas futuras do Game Editor/engine.
+
+
+## 18. Reconciliação do manifesto físico com o índice local
+
+A etapa `feature/project-manifest-reconciliation` inicia a transição do `project.manifest` para fonte durável dos dados de cada projeto, mantendo `localStorage` como índice/cache reconstruível.
+
+### Fluxo implementado
+
+1. A Home carrega imediatamente o índice local para manter a interface responsiva.
+2. Em seguida, percorre os projetos conhecidos que possuem `folderPath` e lê `project.manifest` pela bridge nativa.
+3. O manifesto é validado antes de ser considerado.
+4. Se o arquivo não existe, o manifesto local é gravado no disco como migração inicial.
+5. Se existe, os timestamps `identity.updatedAt` são comparados. O lado mais recente prevalece; em empate, o manifesto físico prevalece.
+6. Quando o manifesto físico prevalece, os campos representados por ele atualizam o registro local sem alterar a dimensão do projeto.
+7. Falhas de leitura, validação ou escrita são registradas por projeto; não removem nem apagam o registro local.
+
+### Limitações desta etapa
+
+- A reconciliação cobre projetos já presentes no índice local e que possuem `folderPath`. A bridge ainda não oferece enumeração da raiz de projetos, portanto não é possível reconstruir o índice a partir de pastas desconhecidas após perda total do `localStorage`.
+- Projetos sem pasta física permanecem no índice e são sinalizados como ignorados; a migração em lote desses projetos depende de política de nomes/conflitos e da bridge.
+- A comparação de timestamps é uma estratégia inicial de resolução de conflito, não um mecanismo de bloqueio concorrente entre múltiplas instâncias.
+- A implementação depende das operações de manifesto existentes na bridge Windows. Outras plataformas continuam sem persistência física.
+- Conteúdo de cenas, scripts e assets ainda não é reconciliado; somente os dados contidos no manifesto v1 são sincronizados.

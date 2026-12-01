@@ -210,7 +210,7 @@ Atualizar este registro em cada etapa. Quando a documentação desta branch for 
 
 **Status:** Em desenvolvimento  
 **Branch:** `feature/project-creation-menu`  
-**PR:** [#8 — feat: improve project creation menu and templates](https://github.com/User82bit/Lumenion/pull/8), aberto para `homologa`.
+**PR:** [#8 — feat: improve project creation menu and templates](https://github.com/User82bit/Lumenion/pull/8), integrado em `homologa` em 2026-12-01.
 
 #### Correções do fluxo existente
 
@@ -239,4 +239,39 @@ Os templates configuram somente os campos que a engine já expõe no modelo atua
 
 | Data | Branch/PR | Alterações | Testes/evidências | Status |
 |---|---|---|---|---|
-| 2026-12-01 | `feature/project-creation-menu` / [PR #8](https://github.com/User82bit/Lumenion/pull/8) | Reformulação do menu, validação de campos, presets 2D/3D e modos Simples/Avançado | PR aberto; nenhum workflow/status check reportado; build/lint e teste manual pendentes | Revisão |
+| 2026-12-01 | `feature/project-creation-menu` / [PR #8](https://github.com/User82bit/Lumenion/pull/8) | Reformulação do menu, validação de campos, presets 2D/3D e modos Simples/Avançado | PR integrado em `homologa`; build/lint e teste manual continuam pendentes | Concluída |
+
+
+### Reconciliação do manifesto físico — `feature/project-manifest-reconciliation`
+
+**Status:** Em desenvolvimento  
+**Branch:** `feature/project-manifest-reconciliation`  
+**PR:** A preparar para `homologa`.
+
+#### Implementação realizada nesta branch
+
+- [x] Adicionar atualização do índice local a partir de um manifesto físico validado.
+- [x] Validar a identidade do manifesto contra o ID do registro local.
+- [x] Preservar a imutabilidade da dimensão durante a restauração.
+- [x] Comparar `identity.updatedAt` do manifesto físico e do índice local para resolver divergências.
+- [x] Migrar para disco os manifestos ausentes quando o projeto já possui pasta física.
+- [x] Executar reconciliação ao carregar a Home, exibindo primeiro o índice local e atualizando a lista após a leitura.
+- [x] Registrar falhas por projeto sem apagar dados locais.
+- [ ] Testar cenários de manifesto ausente, inválido, divergente e mais recente.
+- [ ] Adicionar testes automatizados para reconciliação e reconstrução do registro.
+- [ ] Executar typecheck, lint, testes e build C#/MAUI.
+- [ ] Implementar enumeração segura de diretórios para reconstruir o índice quando não houver registro local.
+- [ ] Definir migração assistida para projetos sem `folderPath`, incluindo colisões de nomes.
+- [ ] Implementar bridge equivalente para Android, iOS e Mac Catalyst.
+
+#### Política de conflito inicial
+
+O timestamp `identity.updatedAt` decide qual cópia prevalece. O manifesto físico vence quando seu timestamp é maior ou igual ao do índice; caso contrário, a versão local é gravada no disco. A estratégia evita sobrescrever uma cópia mais recente com uma mais antiga, mas ainda não substitui controle de concorrência/versionamento por revisão.
+
+#### Limitações conhecidas
+
+A reconstrução só percorre projetos já listados no `localStorage`; não há enumeração da raiz física nesta etapa. Projetos sem pasta são preservados e ignorados. A sincronização cobre apenas os campos presentes no manifesto v1, não os arquivos reais de cenas, scripts ou assets.
+
+| Data | Branch/PR | Alterações | Testes/evidências | Status |
+|---|---|---|---|---|
+| 2026-12-01 | `feature/project-manifest-reconciliation` / PR pendente | Serviço de reconciliação, atualização do índice a partir do manifesto validado e execução na inicialização da Home | Revisão estática; typecheck, lint, testes e build ainda pendentes | Em desenvolvimento |
