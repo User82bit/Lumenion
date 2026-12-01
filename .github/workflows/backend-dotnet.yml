@@ -1,0 +1,65 @@
+name: Backend - .NET MAUI
+
+on:
+  push:
+    branches: [main, homologa]
+    paths:
+      - "**/*.cs"
+      - "**/*.csproj"
+      - "**/*.sln"
+      - "**/*.slnx"
+      - "**/*.props"
+      - "**/*.targets"
+      - "global.json"
+      - ".github/workflows/backend-dotnet.yml"
+  pull_request:
+    branches: [main, homologa]
+    paths:
+      - "**/*.cs"
+      - "**/*.csproj"
+      - "**/*.sln"
+      - "**/*.slnx"
+      - "**/*.props"
+      - "**/*.targets"
+      - "global.json"
+      - ".github/workflows/backend-dotnet.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: backend-ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-android:
+    name: Restore and build (.NET 10 / Android)
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Configure Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Configure Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Configure .NET SDK
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "10.0.x"
+
+      - name: Install MAUI Android workload
+        run: dotnet workload install maui-android
+
+      - name: Restore dependencies
+        run: dotnet restore Lumenion.csproj -p:TargetFramework=net10.0-android
+
+      - name: Build backend
+        run: dotnet build Lumenion.csproj --configuration Release --framework net10.0-android --no-restore
