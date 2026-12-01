@@ -279,9 +279,9 @@ A reconstrução só percorre projetos já listados no `localStorage`; não há 
 
 ### Descoberta de diretórios e reconstrução do índice — `feature/project-manifest-directory-discovery`
 
-**Status:** Em desenvolvimento  
+**Status:** Revisão  
 **Branch:** `feature/project-manifest-directory-discovery`  
-**PR:** A preparar para `homologa`.
+**PR:** [#13 — feat: rebuild project index from physical manifests](https://github.com/User82bit/Lumenion/pull/13), aberto para `homologa`.
 
 #### Análise do CI anterior — PR #12
 
@@ -321,4 +321,4 @@ A enumeração e a persistência física continuam Windows-only. Projetos sem ma
 
 | Data | Branch/PR | Alterações | Testes/evidências | Status |
 |---|---|---|---|---|
-| 2026-12-01 | `feature/project-manifest-directory-discovery` / PR pendente | Enumeração segura, reconstrução do índice, correções dos dois erros C# revelados pelo CI e documentação | Revisão estática; CI e testes de cenários reais pendentes | Em desenvolvimento |
+| 2026-12-01 | `feature/project-manifest-directory-discovery` / [PR #13](https://github.com/User82bit/Lumenion/pull/13) | Enumeração segura, reconstrução do índice, correções dos dois erros C# revelados pelo CI e documentação | Frontend aprovado; jobs de backend ainda em execução; testes de cenários reais pendentes | Revisão |
