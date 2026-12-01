@@ -54,7 +54,10 @@ function configFromProject(project: ProjectTemplate): ProjectConfig {
     resolutionWidth: Number.isFinite(resolutionWidth) ? resolutionWidth : defaults.resolutionWidth,
     resolutionHeight: Number.isFinite(resolutionHeight) ? resolutionHeight : defaults.resolutionHeight,
     vsync: readValue('vsync') === undefined ? defaults.vsync : readValue('vsync') === 'true',
-    gravity: Number(readValue('gravity') ?? defaults.gravity),
+    gravity: (() => {
+      const parsed = Number(readValue('gravity') ?? defaults.gravity);
+      return Number.isFinite(parsed) && parsed >= 0 && parsed <= 100 ? parsed : defaults.gravity;
+    })(),
     debugMode: readValue('debugMode') === 'true',
   };
 }
@@ -116,7 +119,7 @@ export default function HomePage() {
     setSelectedImage(project.image === 'assets/pngs/image-static.png' ? null : project.image);
     setInputGameName(project.gameName);
     setInputInfo(project.gameInfo);
-    setConfig({ ...project.config, templateId: project.config.templateId ?? project.manifest.structure.templateId as ProjectTemplateId ?? 'custom' });
+    setConfig({ ...project.config, templateId: project.config.templateId ?? (project.manifest.structure.templateId as ProjectTemplateId) ?? 'custom' });
     setGetWindow(true);
   };
 
