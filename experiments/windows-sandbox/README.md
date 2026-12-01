@@ -43,7 +43,7 @@ OPTIONAL_CAPABILITIES=0
 CHILD_EXIT_CODE=0
 ```
 
-Um erro de criação, associação, verificação ou execução deve ser tratado como falha do experimento. Não há fallback para iniciar o processo fora do AppContainer.
+Um erro de criação, associação, verificação ou execução deve ser tratado como falha do experimento. Não há fallback para iniciar o processo fora do AppContainer. A saída `POC_FAILED at [etapa]` identifica a chamada Win32 que falhou; quando aplicável, também informa o código nativo decimal e hexadecimal. Ao reportar uma falha, envie essa linha completa.
 
 É possível informar outro executável e argumentos para investigação manual:
 
