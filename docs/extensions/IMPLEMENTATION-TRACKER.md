@@ -256,7 +256,7 @@ Este arquivo acompanha o processo completo. Atualizar os estados durante cada et
 
 ### 2026-12-01 — Allowlist explícita de filesystem no AppContainer
 
-**Status:** Em desenvolvimento — implementação experimental preparada em branch própria; build, CI Windows e execução manual pendentes.
+**Status:** Concluído — PR #26 integrada em `homologa`; teste manual do usuário e job Windows do CI aprovados.
 
 - PR #25 foi verificada como merged em `homologa`; o workflow Continuous Integration associado ao head SHA terminou com sucesso.
 - A execução manual do usuário confirmou sucesso no teste negativo de enumeração do diretório raiz do perfil do usuário.
