@@ -355,3 +355,20 @@ Este arquivo acompanha o processo completo. Atualizar os estados durante cada et
 - `TotalProcesses` permitirá distinguir um filho contabilizado no Job de um filho que executou sem integrar a contagem desse Job, mesmo que sua vida útil seja menor que o intervalo de amostragem.
 - Nenhuma flag, limite, ACL, capability ou permissão foi alterada. Nenhuma integração ao aplicativo principal foi realizada.
 - Próxima validação: CI Windows e repetição manual do teste com `whoami.exe`; interpretar o total cumulativo antes de qualquer alteração da política de Job.
+
+
+### 2026-12-01 — Revisão da interpretação do accounting do Job Object
+
+**Status:** Revisão — evidência manual recebida; associação efetiva do descendente e enforcement do limite ainda não determinados.
+
+- A execução manual com `whoami.exe` apresentou `JOB_TOTAL_PROCESSES_MAX=2` e `JOB_TOTAL_PROCESSES_FINAL=2`, com limite efetivo 1 e flags `0x00002008`.
+- O filho terminou normalmente: o script converteu o evento `exit` com código 0 em `CHILD_EXIT_CODE=1` do Node.js principal.
+- A documentação oficial Microsoft esclarece que `TotalProcesses` também é incrementado quando a associação falha por violação de limite; portanto, o valor 2 não prova sozinho associação efetiva do filho.
+- `ActiveProcesses` pode ser temporariamente incrementado durante uma tentativa recusada e a amostragem de 100 ms pode não capturar esse pico.
+- `TotalTerminatedProcesses` conta somente processos encerrados por violação de limite, não todas as saídas normais. O valor 0 não deve ser interpretado como ausência de término normal.
+- A combinação atual confirma execução do filho e uma segunda tentativa/associação contabilizada, mas não permite concluir se o Job aceitou ou recusou a associação nem se o limite foi efetivamente aplicado à criação descendente.
+- Corrigida a documentação para remover a interpretação excessiva de `TotalProcesses >= 2` como prova de associação aceita.
+- Próxima validação: manter o descendente ativo por vários segundos e consultar a lista de PIDs do Job (`JobObjectBasicProcessIdList`) enquanto ele estiver ativo, correlacionando com o resultado de criação e o accounting.
+- Nenhuma flag, limite, ACL, capability ou permissão foi alterada.
+
+**Referência técnica:** Microsoft Learn, `JOBOBJECT_BASIC_ACCOUNTING_INFORMATION` e `JOBOBJECT_BASIC_LIMIT_INFORMATION`.
