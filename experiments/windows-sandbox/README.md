@@ -81,6 +81,29 @@ dotnet run --project .\\experiments\\windows-sandbox\\WindowsSandbox.Poc.csproj 
 
 O resultado esperado é `CHILD_EXIT_CODE=0`, junto das verificações AppContainer e Job Object. Isso comprova somente a negação da enumeração do diretório raiz do perfil nesse ambiente; não substitui uma matriz de testes de caminhos, arquivos, links simbólicos, diretórios conhecidos e outras identidades.
 
+## Allowlist explícita de filesystem
+
+O modo experimental `--filesystem-allowlist` cria uma raiz temporária exclusiva para o teste e aplica DACLs protegidas, sem herdar permissões amplas:
+
+- O usuário que executa o PoC e o SYSTEM mantêm controle total para criação e limpeza.
+- O SID do AppContainer recebe somente travessia no diretório-pai, sem permissão de listar ou criar arquivos nele.
+- O SID do AppContainer recebe Modify somente no subdiretório `allowed`.
+- O Node.js deve criar, ler e enumerar um arquivo dentro de `allowed`.
+- O Node.js também deve falhar ao enumerar o diretório-pai e ao gravar um arquivo fora de `allowed`.
+- O diretório temporário é removido pelo processo host após a execução, inclusive quando o processo filho falha.
+
+O CI executa essa validação no Windows. Para repetir manualmente no PowerShell:
+
+```powershell
+$nodePath = (Get-Command node.exe).Source
+$script = "const fs=require('node:fs/promises'),path=require('node:path');const p=process.argv[1];(async()=>{if(!p)process.exit(2);const f=path.join(p,'probe.txt');await fs.writeFile(f,'sandbox-ok');if(await fs.readFile(f,'utf8')!=='sandbox-ok')process.exit(3);if(!(await fs.readdir(p)).includes('probe.txt'))process.exit(4);for(const op of [()=>fs.readdir(path.dirname(p)),()=>fs.writeFile(path.join(path.dirname(p),'outside.txt'),'blocked')]){try{await op();process.exit(5)}catch(e){if(e.code!=='EACCES'&&e.code!=='EPERM')process.exit(6)}}})().catch(()=>process.exit(7));"
+dotnet run --project .\\experiments\\windows-sandbox\\WindowsSandbox.Poc.csproj -c Release -- --filesystem-allowlist "$nodePath" -e $script
+```
+
+Códigos de saída do script: `0` sucesso; `2` argumento ausente; `3` leitura divergente; `4` arquivo não enumerado; `5` operação fora da allowlist permitida; `6` erro inesperado na operação negativa; `7` falha inesperada na sequência. O launcher continua exigindo `APP_CONTAINER_VERIFIED=true`, `JOB_OBJECT_VERIFIED=true`, `OPTIONAL_CAPABILITIES=0` e `CHILD_EXIT_CODE=0`.
+
+A ACL é criada para o SID exato do perfil AppContainer usado pelo PoC. Esta validação cobre somente as operações e os diretórios testados; não comprova isolamento geral de todos os caminhos, reparse points, hard links ou APIs de filesystem.
+
 ## Limitações conhecidas deste estágio
 
 - O teste de timer comprova apenas um callback temporizado do event loop; não valida filesystem, IPC, rede, processos descendentes ou compatibilidade completa do libuv.
@@ -97,7 +120,7 @@ O resultado esperado é `CHILD_EXIT_CODE=0`, junto das verificações AppContain
 1. Executar o primeiro estágio em Windows e registrar versão do SO, arquitetura, SDK e saída completa.
 2. Testar execução do Node.js fixado pelo projeto dentro do AppContainer sem capacidades opcionais.
 3. Investigar ACL mínima para leitura/execução do runtime sem ampliar acesso a arquivos do usuário.
-4. Adicionar testes negativos de filesystem, rede, processos filhos e acesso cruzado.
+4. Executar e revisar o teste de allowlist explícita de filesystem; depois ampliar testes negativos de caminhos, links, rede, processos filhos e acesso cruzado.
 5. Adicionar Restricted Token e avaliar compatibilidade com o modelo de Job Object.
 6. Prototipar Named Pipes com ACL restritiva, handshake e validação PID/instância.
 7. Fazer revisão de segurança antes de considerar qualquer código reutilizável pelo Host.
