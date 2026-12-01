@@ -40,7 +40,7 @@ Este arquivo acompanha o processo completo. Atualizar os estados durante cada et
 | Especificação de reconexão e recuperação de runtimes | Concluído | Nova autenticação/negociação por sessão, sem replay automático não idempotente, reinício isolado e circuit breaker. |
 | Especificação do sandbox Windows para runtimes Node.js | Concluído | Política proposta: AppContainer preferencial e obrigatório para execução não confiável, Restricted Token, Job Objects, ACLs isoladas e Node Permission Model complementar; prova de conceito e revisão de segurança pendentes. |
 | Modelo de ameaças e fronteiras de confiança | Revisão | Ativos, atores, 16 cenários de ameaça, controles, riscos residuais e critérios de aceitação registrados em `SECURITY-THREAT-MODEL.md`; revisão especializada e evidências de teste pendentes. |
-| Prova de conceito AppContainer + Job Object | Em desenvolvimento | PRs #21–#24 integradas. Node.js 24 e timer do event loop/libuv passaram manualmente e no CI, sem capabilities opcionais. Próxima validação: negar enumeração do perfil do usuário; filesystem autorizado em diretório isolado, IPC, rede e testes negativos adicionais continuam pendentes. |
+| Prova de conceito AppContainer + Job Object | Em desenvolvimento | PRs #21–#25 integradas. Node.js 24, timer libuv e negação de enumeração de USERPROFILE passaram manualmente/CI conforme evidências registradas. PR #26 prepara allowlist de filesystem com DACL explícita e mínima; execução Windows/CI dessa etapa e validações IPC, rede, processos descendentes e revisão de segurança continuam pendentes. |
 | Definição dos limites de recursos | Concluído | Limites globais e individuais configuráveis. |
 | Definição de compatibilidade | Concluído | Resolver adaptativo com aliases oficiais e desativação localizada de operações incompatíveis. |
 | Definição da entrega gradual da API | Concluído | Três fases de módulos registradas na especificação. |
@@ -252,3 +252,21 @@ Este arquivo acompanha o processo completo. Atualizar os estados durante cada et
 - README documenta objetivo, comando manual, códigos de saída e limite da evidência.
 - Esta validação cobre somente a enumeração da raiz do perfil; não comprova isolamento completo de todos os caminhos, arquivos, links simbólicos ou recursos.
 - Próxima validação: CI Windows e execução manual. Após confirmação, criar diretório temporário de teste com ACL explícita e mínima para testar leitura/escrita autorizada somente nesse diretório.
+
+
+### 2026-12-01 — Allowlist explícita de filesystem no AppContainer
+
+**Status:** Em desenvolvimento — implementação experimental preparada em branch própria; build, CI Windows e execução manual pendentes.
+
+- PR #25 foi verificada como merged em `homologa`; o workflow Continuous Integration associado ao head SHA terminou com sucesso.
+- A execução manual do usuário confirmou sucesso no teste negativo de enumeração do diretório raiz do perfil do usuário.
+- Adicionado helper isolado `SandboxTestDirectory`, que cria uma raiz temporária exclusiva e configura DACLs protegidas por SDDL.
+- O SID do AppContainer recebe somente `FILE_TRAVERSE` no diretório-pai e direitos Modify no subdiretório `allowed`; não recebe permissão de listar o pai.
+- O usuário host e SYSTEM mantêm controle total somente para permitir criação e limpeza do diretório de teste.
+- Adicionado modo de execução `--filesystem-allowlist` ao launcher experimental; nenhum comportamento padrão do smoke test foi alterado.
+- O teste Node.js cria, lê e enumera um arquivo dentro do diretório autorizado e exige negação ao enumerar o pai ou gravar fora da allowlist.
+- O diretório temporário é removido pelo host após o encerramento do processo. A limpeza é executada também no caminho de falha.
+- CI Windows e README receberam o teste e instruções de repetição manual.
+- Nenhuma integração ao aplicativo principal, capability opcional ou acesso geral ao perfil foi introduzido.
+- Limites: a evidência cobre apenas os caminhos e operações exercitados; reparse points, hard links, outros caminhos, APIs nativas, rede, IPC e processos descendentes permanecem fora do escopo.
+- Próxima validação: compilar e executar em Windows via CI e máquina local. Se houver falha de acesso, revisar o código Win32/ACL específico sem ampliar permissões de forma genérica.

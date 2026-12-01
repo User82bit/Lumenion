@@ -85,3 +85,10 @@ jobs:
           $nodePath = (Get-Command node.exe).Source
           $script = "const fs=require('node:fs/promises');const p=process.env.USERPROFILE;if(!p)process.exit(2);fs.readdir(p).then(()=>process.exit(1),e=>process.exit(e.code==='EACCES'||e.code==='EPERM'?0:2));"
           dotnet run --project .\experiments\windows-sandbox\WindowsSandbox.Poc.csproj --configuration Release --no-build -- "$nodePath" -e $script
+
+      - name: Verify filesystem access is limited to an explicit directory
+        shell: pwsh
+        run: |
+          $nodePath = (Get-Command node.exe).Source
+          $script = "const fs=require('node:fs/promises'),path=require('node:path');const p=process.argv[1];(async()=>{if(!p)process.exit(2);const f=path.join(p,'probe.txt');await fs.writeFile(f,'sandbox-ok');if(await fs.readFile(f,'utf8')!=='sandbox-ok')process.exit(3);if(!(await fs.readdir(p)).includes('probe.txt'))process.exit(4);for(const op of [()=>fs.readdir(path.dirname(p)),()=>fs.writeFile(path.join(path.dirname(p),'outside.txt'),'blocked')]){try{await op();process.exit(5)}catch(e){if(e.code!=='EACCES'&&e.code!=='EPERM')process.exit(6)}}})().catch(()=>process.exit(7));"
+          dotnet run --project .\experiments\windows-sandbox\WindowsSandbox.Poc.csproj --configuration Release --no-build -- --filesystem-allowlist "$nodePath" -e $script
