@@ -72,3 +72,9 @@ jobs:
         run: dotnet build .\experiments\windows-sandbox\WindowsSandbox.Poc.csproj --configuration Release
       - name: Run AppContainer and Job Object smoke test
         run: dotnet run --project .\experiments\windows-sandbox\WindowsSandbox.Poc.csproj --configuration Release --no-build
+      - name: Run Node.js startup and libuv timer smoke tests
+        shell: pwsh
+        run: |
+          $nodePath = (Get-Command node.exe).Source
+          dotnet run --project .\experiments\windows-sandbox\WindowsSandbox.Poc.csproj --configuration Release --no-build -- "$nodePath" --version
+          dotnet run --project .\experiments\windows-sandbox\WindowsSandbox.Poc.csproj --configuration Release --no-build -- "$nodePath" -e "setTimeout(() => process.exit(0), 10)"
