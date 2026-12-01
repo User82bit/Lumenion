@@ -291,6 +291,7 @@ internal static class Program
 
             CurrentStage = "WaitForSingleObject";
             uint maxActiveProcesses = assignedAccounting.ActiveProcesses;
+            uint maxTotalProcesses = assignedAccounting.TotalProcesses;
             uint maxTerminatedProcesses = assignedAccounting.TotalTerminatedProcesses;
             int elapsedMilliseconds = 0;
             while (true)
@@ -300,6 +301,7 @@ internal static class Program
                 CurrentStage = "QueryInformationJobObject";
                 JOBOBJECT_BASIC_ACCOUNTING_INFORMATION accounting = QueryJobAccounting(job);
                 maxActiveProcesses = Math.Max(maxActiveProcesses, accounting.ActiveProcesses);
+                maxTotalProcesses = Math.Max(maxTotalProcesses, accounting.TotalProcesses);
                 maxTerminatedProcesses = Math.Max(maxTerminatedProcesses, accounting.TotalTerminatedProcesses);
 
                 if (waitResult == WaitObject0)
@@ -323,8 +325,12 @@ internal static class Program
 
             JOBOBJECT_BASIC_ACCOUNTING_INFORMATION finalAccounting = QueryJobAccounting(job);
             maxActiveProcesses = Math.Max(maxActiveProcesses, finalAccounting.ActiveProcesses);
+            maxTotalProcesses = Math.Max(maxTotalProcesses, finalAccounting.TotalProcesses);
             maxTerminatedProcesses = Math.Max(maxTerminatedProcesses, finalAccounting.TotalTerminatedProcesses);
             Console.WriteLine($"JOB_ACTIVE_PROCESSES_MAX={maxActiveProcesses}");
+            Console.WriteLine($"JOB_TOTAL_PROCESSES_MAX={maxTotalProcesses}");
+            Console.WriteLine($"JOB_TOTAL_PROCESSES_FINAL={finalAccounting.TotalProcesses}");
+            Console.WriteLine($"JOB_ACTIVE_PROCESSES_FINAL={finalAccounting.ActiveProcesses}");
             Console.WriteLine($"JOB_TOTAL_TERMINATED_PROCESSES={maxTerminatedProcesses}");
 
             CurrentStage = "GetExitCodeProcess";
