@@ -112,6 +112,31 @@ O fixture é criado no mesmo volume do diretório temporário, condição necess
 
 Esta validação não cobre symbolic links, junctions, mount points, reparse points em geral ou outras técnicas de redirecionamento de caminho.
 
+## Diagnóstico: criação de processos descendentes
+
+A primeira tentativa de validar o bloqueio de processos filhos terminou com código de saída 2 no Node.js. Isso significa que ocorreu um evento `error`, mas o código `error.code` não estava entre os valores inicialmente aceitos. Não classificar esse resultado como sucesso nem ampliar permissões.
+
+Para identificar o mapeamento Windows/libuv, o script de diagnóstico converte o código recebido em um exit code observável pelo launcher:
+
+| Exit code do processo Node.js | `error.code` |
+|---:|---|
+| 10 | EACCES |
+| 11 | EPERM |
+| 12 | EAGAIN |
+| 13 | UNKNOWN |
+| 14 | EINVAL |
+| 15 | ENOENT |
+| 16 | EMFILE |
+| 17 | ENFILE |
+| 18 | ENOSYS |
+| 19 | ENOTSUP |
+| 20 | EPIPE |
+| 21 | ECONNREFUSED |
+| 99 | Outro código ou código ausente |
+| 1 | O evento `spawn` ocorreu: processo filho criado |
+
+O CI executa esse diagnóstico separadamente e não o considera aprovação do bloqueio. A saída deve ser correlacionada com o exit code do launcher para determinar o próximo ajuste. O resultado final só será aprovado quando o bloqueio for explicado e validado por evidência.
+
 ## Limitações conhecidas deste estágio
 
 - O teste de timer comprova apenas um callback temporizado do event loop; não valida filesystem, IPC, rede, processos descendentes ou compatibilidade completa do libuv.
