@@ -29,6 +29,8 @@ Este arquivo acompanha o processo completo. Atualizar os estados durante cada et
 | Definição do runtime e isolamento | Concluído | Node.js + V8; processo separado por extensão, supervisionado pelo Host C#. |
 | Definição do IPC | Concluído | Windows Named Pipes + JSON-RPC 2.0; canais por extensão e mediação pelo Host C#. |
 | Definição do versionamento do contrato IPC | Concluído | Opção A aprovada: JSON-RPC 2.0 permanece estável; metadados versionados do Lumenion, schemas por módulo e negociação de compatibilidade no estabelecimento do canal. |
+| Definição do modelo comum de erros IPC | Concluído | Códigos JSON-RPC reservados preservados; faixa -32000 a -32099 para erros Lumenion; categorias estáveis, retryable, correlationId e details públicos validados. |
+| Integração arquitetural da personalização visual por extensões | Concluído | Capacidade declarativa integrada ao módulo ui, sem runtime/IPC paralelo nem acesso irrestrito ao núcleo; contratos detalhados continuam no documento do Design System. |
 | Definição do modelo de autenticação IPC | Concluído | Opção A aprovada: ACL do Windows + verificação do PID do processo supervisionado + handshake criptográfico com nonce de uso único. |
 | Especificação técnica da autenticação IPC | Não iniciado | Definir algoritmos/parâmetros, gestão de credenciais, formato do handshake, ACLs, vínculo PID/instância, anti-hijacking, expiração e reconexão. |
 | Especificação do envelope e negociação de contrato IPC | Não iniciado | Definir schema definitivo dos metadados, negociação de versões, incompatibilidades, erros, notificações, correlação e limites de mensagens. |
@@ -94,3 +96,17 @@ Este arquivo acompanha o processo completo. Atualizar os estados durante cada et
 3. Atualizar este tracker durante o desenvolvimento, incluindo evidências e decisões.
 4. Executar testes e CI antes da revisão final.
 5. Abrir PR direcionado a `homologa`; não integrar diretamente nessa branch.
+
+
+### 2026-12-01 — Modelo de erros IPC e integração com personalização visual
+
+**Status:** Concluído — decisões arquiteturais comuns registradas; schemas específicos por módulo permanecem pendentes.
+
+- Aprovado o uso dos códigos reservados JSON-RPC para erros de protocolo e da faixa -32000 a -32099 para erros definidos pelo Lumenion.
+- Registradas categorias estáveis para autenticação, permissão, compatibilidade, recursos, execução, extensão e falhas internas.
+- Padronizados category, retryable, correlationId e details com schema público e limitado.
+- Stack traces, segredos e detalhes internos permanecem nos logs protegidos do Host.
+- Integrada à arquitetura geral a proposta de personalização visual por extensões do PR #14, vinculando-a ao módulo ui e mantendo a contribuição declarativa, validada e sujeita à escolha do usuário.
+- Esclarecido que personalização visual não significa acesso para reescrever o núcleo ou alterar livremente a lógica interna da engine.
+- PR #14 (docs/design-system-extension-theming) verificado como merged em homologa; seu conteúdo continua sendo uma proposta/documentação, sem implementação de temas ou runtime.
+- Nenhuma alteração em código de produto foi realizada nesta etapa.
