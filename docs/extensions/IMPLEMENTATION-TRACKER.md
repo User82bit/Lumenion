@@ -286,3 +286,14 @@ Este arquivo acompanha o processo completo. Atualizar os estados durante cada et
 - Nenhuma capability opcional ou integração ao produto principal foi adicionada.
 - Limites: o teste não cobre symbolic links, junctions, mount points, todos os reparse points, IPC, rede ou processos descendentes.
 - Próxima validação: build e execução no runner Windows e repetição manual. Se a criação do hard link falhar, investigar a causa nativa sem ignorar o teste nem ampliar permissões.
+
+
+### 2026-12-01 — Diagnóstico do erro de criação de processo descendente
+
+**Status:** Em desenvolvimento — primeira tentativa falhou localmente e no CI Windows; diagnóstico do código Node.js pendente.
+
+- O teste inicial de `child_process.spawn` terminou com código 2, indicando evento `error` com `error.code` diferente de `EACCES`, `EPERM` e `EAGAIN`.
+- O CI Windows também falhou na etapa de criação de processo descendente; os testes anteriores do mesmo job passaram.
+- O resultado não é considerado evidência suficiente de bloqueio esperado; não ampliar permissões nem alterar o Job Object por suposição.
+- Adicionado diagnóstico que converte `error.code` em exit codes distintos, permitindo observar o mapeamento sem depender de stdout/stderr do processo isolado.
+- Próxima ação: executar o diagnóstico em Windows, identificar o código real e revisar o comportamento Win32/libuv antes de decidir o critério de aprovação.
