@@ -40,7 +40,7 @@ Este arquivo acompanha o processo completo. Atualizar os estados durante cada et
 | Especificação de reconexão e recuperação de runtimes | Concluído | Nova autenticação/negociação por sessão, sem replay automático não idempotente, reinício isolado e circuit breaker. |
 | Especificação do sandbox Windows para runtimes Node.js | Concluído | Política proposta: AppContainer preferencial e obrigatório para execução não confiável, Restricted Token, Job Objects, ACLs isoladas e Node Permission Model complementar; prova de conceito e revisão de segurança pendentes. |
 | Modelo de ameaças e fronteiras de confiança | Revisão | Ativos, atores, 16 cenários de ameaça, controles, riscos residuais e critérios de aceitação registrados em `SECURITY-THREAT-MODEL.md`; revisão especializada e evidências de teste pendentes. |
-| Prova de conceito AppContainer + Job Object | Em desenvolvimento | PRs #21–#26 integradas. Node.js 24, timer libuv, negação de enumeração de USERPROFILE e allowlist explícita de filesystem passaram manualmente; job Windows do CI da PR #26 passou. Os demais workflows dessa revisão ainda estavam em execução na última consulta. Hard links, reparse points, IPC, rede, processos descendentes e revisão de segurança permanecem pendentes. |
+| Prova de conceito AppContainer + Job Object | Em desenvolvimento | PRs #21–#26 integradas. Node.js 24, timer libuv, negação de enumeração de USERPROFILE e allowlist explícita passaram manualmente; CI #32 e Backend .NET MAUI #22 da PR #26 concluídos com sucesso, incluindo a negação de leitura por hard link. Em andamento: negação de processos descendentes. Reparse points, IPC, rede, Restricted Token e revisão de segurança permanecem pendentes. |
 | Definição dos limites de recursos | Concluído | Limites globais e individuais configuráveis. |
 | Definição de compatibilidade | Concluído | Resolver adaptativo com aliases oficiais e desativação localizada de operações incompatíveis. |
 | Definição da entrega gradual da API | Concluído | Três fases de módulos registradas na especificação. |
@@ -286,3 +286,19 @@ Este arquivo acompanha o processo completo. Atualizar os estados durante cada et
 - Nenhuma capability opcional ou integração ao produto principal foi adicionada.
 - Limites: o teste não cobre symbolic links, junctions, mount points, todos os reparse points, IPC, rede ou processos descendentes.
 - Próxima validação: build e execução no runner Windows e repetição manual. Se a criação do hard link falhar, investigar a causa nativa sem ignorar o teste nem ampliar permissões.
+
+### 2026-12-01 — Teste negativo de criação de processos descendentes
+
+**Status:** Em desenvolvimento — teste automatizado adicionado em branch própria; CI e execução manual Windows pendentes.
+
+- PR #26 foi verificada como integrada em `homologa`; os workflows Continuous Integration (run #32) e Backend - .NET MAUI (run #22) terminaram com sucesso.
+- A confirmação manual do usuário concluiu a validação da allowlist explícita de filesystem.
+- O CI da PR #26 também executa o teste de hard link: o Node.js tenta ler um hard link localizado dentro de `allowed`, mas cujo arquivo de origem está fora da allowlist; a operação deve ser negada.
+- A próxima validação exercita o limite `JOB_OBJECT_LIMIT_ACTIVE_PROCESS` já configurado com valor 1.
+- O Node.js tenta iniciar uma segunda instância de `process.execPath`; o teste só passa se o evento de criação for recusado com um código de erro esperado pelo libuv (`EACCES`, `EPERM` ou `EAGAIN`).
+- Se o evento `spawn` ocorrer, a criação foi permitida e o teste falha; erros inesperados também falham.
+- Nenhuma capability, ACL ou permissão adicional foi concedida; nenhuma alteração no aplicativo principal foi realizada.
+- Limite da evidência: valida a tentativa de criação de um processo filho sob o limite atual do Job Object, não todos os mecanismos indiretos de execução.
+- README e CI documentam a validação e o comando manual.
+- Próxima validação: CI Windows e execução manual; se o código de erro observado não estiver na lista esperada, inspecionar a falha específica antes de ajustar o teste ou o limite.
+

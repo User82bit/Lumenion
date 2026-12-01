@@ -112,12 +112,28 @@ O fixture é criado no mesmo volume do diretório temporário, condição necess
 
 Esta validação não cobre symbolic links, junctions, mount points, reparse points em geral ou outras técnicas de redirecionamento de caminho.
 
+## Teste negativo: criação de processos descendentes
+
+O Job Object é configurado com `JOB_OBJECT_LIMIT_ACTIVE_PROCESS` e limite de um processo. Como o runtime Node.js já ocupa esse único slot, uma tentativa de iniciar outro processo deve ser recusada pelo Windows.
+
+O CI executa um script Node.js que tenta iniciar uma segunda instância de `process.execPath`. O teste considera sucesso somente quando o evento `error` contém `EACCES`, `EPERM` ou `EAGAIN` (mapeamentos possíveis da recusa do Windows/libuv). Se o evento `spawn` ocorrer, a tentativa foi permitida e o teste falha. Erros diferentes também falham.
+
+Para repetir manualmente no PowerShell:
+
+```powershell
+$nodePath = (Get-Command node.exe).Source
+$script = "const {spawn}=require('node:child_process');const child=spawn(process.execPath,['--version'],{stdio:'ignore',windowsHide:true});child.once('error',e=>process.exit(['EACCES','EPERM','EAGAIN'].includes(e.code)?0:2));child.once('spawn',()=>{child.kill();process.exit(1)});"
+dotnet run --project .\\experiments\\windows-sandbox\\WindowsSandbox.Poc.csproj -c Release -- "$nodePath" -e $script
+```
+
+O resultado esperado é `APP_CONTAINER_VERIFIED=true`, `JOB_OBJECT_VERIFIED=true`, `OPTIONAL_CAPABILITIES=0` e `CHILD_EXIT_CODE=0`. Esse teste valida somente a recusa dessa tentativa de criação de processo sob o limite atual do Job Object; não prova bloqueio de todas as formas de execução indireta, native addons, FFI ou outros mecanismos.
+
 ## Limitações conhecidas deste estágio
 
 - O teste de timer comprova apenas um callback temporizado do event loop; não valida filesystem, IPC, rede, processos descendentes ou compatibilidade completa do libuv.
 - Ainda não implementa Restricted Token adicional.
 - Ainda não configura redirecionamento de stdout/stderr.
-- Ainda não mede quotas de CPU/memória nem testa criação de processos descendentes.
+- Ainda não mede quotas de CPU/memória nem testa todas as formas de criação de processos descendentes; há um teste específico de negação pelo limite de um processo do Job Object.
 - Ainda não valida bloqueio de rede, arquivos do usuário, credenciais, dispositivos ou Named Pipes.
 - O perfil AppContainer é persistente no Windows e o PoC não o remove automaticamente.
 - A implementação de P/Invoke é experimental e precisa de revisão de ABI, arquitetura x64/ARM64 e tratamento de erros antes de qualquer reutilização.
