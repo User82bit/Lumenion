@@ -312,3 +312,17 @@ Este arquivo acompanha o processo completo. Atualizar os estados durante cada et
 - Nenhuma capability, ACL, permissão ou limite de Job Object foi alterado.
 - Nenhuma integração ao aplicativo principal foi realizada.
 - Próxima validação: executar o novo teste no CI Windows e localmente; identificar o código de saída real do descendente antes de definir o critério final de aprovação.
+
+
+### 2026-12-01 — Telemetria de processos ativos no Job Object
+
+**Status:** Em desenvolvimento — consulta de accounting adicionada em branch própria; CI Windows e repetição manual pendentes.
+
+- PR #30 foi integrada à `homologa` (merge commit `5d1ca5ceba2c87b8aa9652c46d3f0644178115aa`).
+- O CI Windows da PR #30 confirmou que o processo descendente permaneceu ativo por cinco segundos e terminou voluntariamente com código 42; o processo Node.js principal reportou exit code 1. Portanto, o teste ainda não demonstra bloqueio de descendentes.
+- A execução manual do usuário reportou `CHILD_EXIT_CODE=15`, correspondente a `ENOENT` no mapeamento do Node.js; isso não comprova bloqueio pelo Job Object e pode refletir indisponibilidade/acesso ao executável no ambiente AppContainer.
+- Adicionada consulta periódica `QueryInformationJobObject(JobObjectBasicAccountingInformation)` durante a execução do processo principal.
+- O launcher agora registra `JOB_ACTIVE_PROCESSES_MAX` e `JOB_TOTAL_TERMINATED_PROCESSES` para distinguir descendentes contabilizados no Job de processos encerrados por limite.
+- Nenhuma ACL, capability, permissão ou limite foi alterado.
+- Nenhuma integração ao aplicativo principal foi realizada.
+- Próxima validação: CI Windows e execução manual; correlacionar contagem ativa, contador de processos terminados e exit code do filho antes de ajustar a política do Job Object.
