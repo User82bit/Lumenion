@@ -76,3 +76,27 @@ dotnet build Lumenion.csproj --configuration Release --no-restore -f net10.0-and
 - Esta etapa não adiciona testes unitários/integrados porque ainda não foi identificada uma suíte de testes no repositório.
 - A compilação Android não substitui builds específicos de iOS, Mac Catalyst ou Windows.
 - Após a primeira execução, ajustar versões de actions/dependências caso o ambiente revele incompatibilidades.
+
+
+## Primeira execução real — PR #12
+
+Execução: [run #46632871936](https://github.com/User82bit/Lumenion/actions/runs/46632871936), commit `56dad8c1a7e0239dcf243e853c50d1ed2eebc06b`.
+
+| Job | Resultado | Evidência |
+|---|---|---|
+| Frontend - TypeScript / React | Aprovado | `npm ci`, `npm run lint` e `npm run build` concluíram com sucesso |
+| Backend - .NET MAUI (C#) | Falhou | Workload e restore passaram; build Android encontrou dois erros C# |
+
+Erros C# reportados:
+
+- `CS0050` em `Services/ExtensionsService.cs`: método público retornava o tipo interno `resolve`. Correção aplicada na branch `feature/project-manifest-directory-discovery`: tipo público `CommandResult` com propriedades públicas.
+- `CS0246` em `Components/Pages/JsBridge.razor`: referência a `EngineService` não resolvida no Razor. A injeção não era utilizada e foi removida. A classe `EngineService` continua registrada no DI do MAUI e é usada como contêiner dos métodos JSInvokable.
+
+A falha não foi causada pela instalação do workload nem pelo restore. A compilação encontrou defeitos preexistentes no código do aplicativo. As correções precisam ser confirmadas por uma nova execução; até lá, o gate C# permanece **Em revisão**.
+
+## Histórico da pipeline
+
+- PR #10 introduziu workflows independentes de backend e frontend.
+- PR #12 adicionou o workflow consolidado `.github/workflows/ci.yml`.
+- A execução real associada ao PR #12 confirmou o frontend verde e revelou os erros C# acima.
+- A branch de descoberta física também corrige esses erros; o resultado final depende da nova execução do Actions.
