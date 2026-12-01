@@ -151,7 +151,6 @@ export default function HomePage() {
       });
       await persistProjectManifest(projetoImportado.folderPath, projetoImportado.manifest, {
         SalvarManifestoProjeto,
-        LerManifestoProjeto: async () => null,
       });
 
       console.group('🔓 PROJETO DESCOMPACTADO COM SUCESSO!');
@@ -293,7 +292,6 @@ export default function HomePage() {
       try {
         await persistProjectManifest(projetoSalvo.folderPath, projetoSalvo.manifest, {
           SalvarManifestoProjeto,
-          LerManifestoProjeto: async () => null,
         });
       } catch (error) {
         console.error('O manifesto não pôde ser persistido no disco:', error);
