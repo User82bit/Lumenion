@@ -28,7 +28,7 @@ internal static class Program
 
         bool filesystemAllowlistTest = args.Length > 0 && args[0] == "--filesystem-allowlist";
         int argumentOffset = filesystemAllowlistTest ? 1 : 0;
-        if (filesystemAllowlistTest && args.Length < 3)
+        if (filesystemAllowlistTest && args.Length < 4)
         {
             Console.Error.WriteLine("Uso: --filesystem-allowlist <executável> <argumentos...>");
             return 2;
