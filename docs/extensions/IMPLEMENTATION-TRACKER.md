@@ -1,7 +1,7 @@
 # Acompanhamento — Sistema de Extensões
 
 **Status geral:** Em desenvolvimento  
-**Branch de documentação:** `docs/extensions-ipc-reliability`  
+**Branch de documentação:** `docs/extensions-windows-sandbox`  
 **Branch de homologação:** `homologa`
 
 Este arquivo acompanha o processo completo. Atualizar os estados durante cada etapa; não marcar uma etapa como concluída sem evidência.
@@ -38,10 +38,11 @@ Este arquivo acompanha o processo completo. Atualizar os estados durante cada et
 | Especificação de timeouts e cancelamento IPC | Concluído | Deadline inicial de 30 s para chamadas comuns, cancelamento cooperativo por notificação e operações longas assíncronas. |
 | Especificação de filas, concorrência e backpressure IPC | Concluído | Filas limitadas, limites iniciais por extensão e globais, backpressure e isolamento entre canais. |
 | Especificação de reconexão e recuperação de runtimes | Concluído | Nova autenticação/negociação por sessão, sem replay automático não idempotente, reinício isolado e circuit breaker. |
+| Especificação do sandbox Windows para runtimes Node.js | Concluído | Política proposta: AppContainer preferencial e obrigatório para execução não confiável, Restricted Token, Job Objects, ACLs isoladas e Node Permission Model complementar; prova de conceito e revisão de segurança pendentes. |
 | Definição dos limites de recursos | Concluído | Limites globais e individuais configuráveis. |
 | Definição de compatibilidade | Concluído | Resolver adaptativo com aliases oficiais e desativação localizada de operações incompatíveis. |
 | Definição da entrega gradual da API | Concluído | Três fases de módulos registradas na especificação. |
-| Especificação dos itens técnicos pendentes | Em desenvolvimento | Definir manifesto, assinatura, quotas, sandbox Windows, schemas e detalhes de segurança/robustez do IPC. |
+| Especificação dos itens técnicos pendentes | Em desenvolvimento | Definir manifesto, assinatura, quotas, schemas e detalhes de segurança/robustez do IPC; validar sandbox Windows por prova de conceito. |
 | Revisão integral da arquitetura pelo usuário | Não iniciado | Aprovação explícita da especificação consolidada. |
 | Revisão técnica de segurança | Não iniciado | Threat model, fronteiras de confiança e testes de isolamento. |
 | Implementação do SDK e contratos da Fase 1 | Não iniciado | Contratos TypeScript, schemas e testes. |
@@ -129,3 +130,18 @@ Este arquivo acompanha o processo completo. Atualizar os estados durante cada et
 - Definida reconexão como nova sessão completa, exigindo ACL, validação do processo, handshake e negociação de contrato.
 - Definida política inicial de recuperação com backoff exponencial e jitter, limite de tentativas e circuit breaker; operações não idempotentes não serão retransmitidas automaticamente.
 - Nenhuma alteração em código de produto foi realizada nesta etapa.
+
+
+### 2026-12-01 — Política de sandbox e isolamento de processos Windows
+
+**Status:** Concluído — política arquitetural inicial documentada; prova de conceito, compatibilidade e revisão de segurança pendentes.
+
+- Definido AppContainer como fronteira preferencial e obrigatória para execução de extensões não confiáveis, com falha fechada se não puder ser aplicado.
+- Definido uso complementar de Restricted Tokens para redução de privilégios e Job Objects para limites e ciclo de vida do grupo de processos.
+- Definidas ACLs isoladas, pacote somente leitura, diretório gravável privado e acesso a projetos mediado pelo Host.
+- Registrado o Node.js Permission Model como defesa adicional, nunca como sandbox de segurança contra código malicioso.
+- Definido bloqueio de rede, processos filhos, native addons, FFI, WASI, Inspector e dispositivos por padrão; capabilities exigem concessão específica e enforcement verificável pelo Windows.
+- Definida ordem de inicialização com processo suspenso, associação ao Job Object antes da execução, handles IPC mínimos e validação do sandbox antes do handshake.
+- Registrado risco de compatibilidade AppContainer/Node.js/libuv/Named Pipes e exigência de prova de conceito sem fallback silencioso para execução não isolada.
+- Listados testes negativos de arquivos, credenciais, rede, processos, pipes, recursos e recuperação.
+- Nenhuma alteração em código de produto foi realizada.
