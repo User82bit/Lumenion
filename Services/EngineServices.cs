@@ -10,6 +10,14 @@ using System.Runtime.InteropServices.WindowsRuntime;
 
 namespace Lumenion.Services;
 
+
+public sealed class ProjectDirectoryEntry
+{
+    public string Name { get; init; } = string.Empty;
+    public string FolderPath { get; init; } = string.Empty;
+    public string ScriptingMode { get; init; } = string.Empty;
+}
+
 public class EngineService
 {
     [JSInvokable("AbrirSelecionadorDeArquivo")]
@@ -137,6 +145,93 @@ public class EngineService
         return Task.FromResult(pastaBase);
 #else
         throw new PlatformNotSupportedException("Criação de pasta de projeto ainda só é suportada no Windows.");
+#endif
+    }
+
+
+    /// <summary>
+    /// Lista somente projetos diretos das categorias CSharp e LumenScript
+    /// que possuam um project.manifest. Não percorre subpastas nem segue reparse points.
+    /// </summary>
+    [JSInvokable("ListarProjetosNoDisco")]
+    public static Task<ProjectDirectoryEntry[]> ListarProjetosNoDisco()
+    {
+#if WINDOWS
+        var projectsRoot = Path.GetFullPath(Path.Combine(
+            Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments),
+            "Lumenion Projects"
+        ));
+        if (!Directory.Exists(projectsRoot))
+            return Task.FromResult(Array.Empty<ProjectDirectoryEntry>());
+
+        var results = new List<ProjectDirectoryEntry>();
+        var categories = new[]
+        {
+            (Folder: "CSharp", Mode: "csharp"),
+            (Folder: "LumenScript", Mode: "lumen"),
+        };
+
+        foreach (var category in categories)
+        {
+            var categoryRoot = Path.GetFullPath(Path.Combine(projectsRoot, category.Folder));
+            if (!Directory.Exists(categoryRoot))
+                continue;
+
+            try
+            {
+                foreach (var directoryPath in Directory.EnumerateDirectories(categoryRoot, "*", SearchOption.TopDirectoryOnly))
+                {
+                    try
+                    {
+                        var directory = new DirectoryInfo(directoryPath);
+                        if ((directory.Attributes & FileAttributes.ReparsePoint) != 0)
+                            continue;
+
+                        var fullPath = Path.GetFullPath(directory.FullName);
+                        var parentPath = Path.GetFullPath(directory.Parent?.FullName ?? string.Empty);
+                        if (!string.Equals(parentPath, categoryRoot, StringComparison.OrdinalIgnoreCase))
+                            continue;
+
+                        var manifestPath = Path.Combine(fullPath, "project.manifest");
+                        if (!File.Exists(manifestPath))
+                            continue;
+
+                        var manifestAttributes = File.GetAttributes(manifestPath);
+                        if ((manifestAttributes & FileAttributes.ReparsePoint) != 0)
+                            continue;
+
+                        results.Add(new ProjectDirectoryEntry
+                        {
+                            Name = directory.Name,
+                            FolderPath = fullPath,
+                            ScriptingMode = category.Mode,
+                        });
+                    }
+                    catch (UnauthorizedAccessException)
+                    {
+                        // Uma pasta inacessível não impede a recuperação das demais.
+                    }
+                    catch (IOException)
+                    {
+                        // Uma pasta removida durante a enumeração é ignorada.
+                    }
+                }
+            }
+            catch (UnauthorizedAccessException)
+            {
+                // A categoria inacessível não impede a leitura da outra categoria.
+            }
+            catch (IOException)
+            {
+                // A categoria pode ter sido removida durante a enumeração.
+            }
+        }
+
+        return Task.FromResult(results
+            .OrderBy(project => project.Name, StringComparer.OrdinalIgnoreCase)
+            .ToArray());
+#else
+        throw new PlatformNotSupportedException("A enumeração de projetos físicos ainda está disponível somente no Windows.");
 #endif
     }
 
