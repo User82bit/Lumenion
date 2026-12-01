@@ -279,7 +279,7 @@ Este arquivo acompanha o processo completo. Atualizar os estados durante cada et
 - PR #26 foi verificada como merged em `homologa`.
 - O usuário confirmou sucesso na execução manual do teste de allowlist explícita.
 - O job Windows do workflow Continuous Integration da PR #26 concluiu com sucesso, incluindo build do PoC, smoke test AppContainer/Job Object, inicialização Node.js, timer libuv, negação de enumeração de USERPROFILE e teste de allowlist.
-- Na última consulta, os workflows completos de Continuous Integration e Backend .NET MAUI ainda estavam em execução; não marcar todos os workflows como aprovados antes de consultar o resultado final.
+- Os workflows completos Continuous Integration (run #32) e Backend .NET MAUI (run #22) foram posteriormente verificados como concluídos com sucesso.
 - A nova etapa prepara um arquivo protegido no diretório-pai e um hard link para esse arquivo dentro de `allowed`.
 - O Node.js deve falhar ao ler o hard link com `EACCES` ou `EPERM`, mesmo estando o nome do hard link dentro do diretório autorizado.
 - O fixture é criado pelo host no mesmo volume e não altera a DACL do arquivo de origem para conceder acesso ao AppContainer.
