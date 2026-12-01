@@ -341,3 +341,17 @@ Este arquivo acompanha o processo completo. Atualizar os estados durante cada et
 - O máximo observado agora parte dos contadores iniciais, evitando descartar a observação feita antes da retomada.
 - Nenhuma ACL, capability, permissão ou limite foi alterado; nenhuma integração ao aplicativo principal foi realizada.
 - Próxima validação: CI Windows e execução manual. Primeiro confirmar accounting inicial do processo principal e readback do limite 1; somente depois retomar a investigação do processo descendente.
+
+
+### 2026-12-01 — Contagem cumulativa de processos associados ao Job Object
+
+**Status:** Em desenvolvimento — instrumentação cumulativa em branch própria; CI Windows e execução manual pendentes.
+
+- A execução manual do usuário com `whoami.exe` como descendente terminou com `CHILD_EXIT_CODE=1`, que neste script significa que o evento `exit` recebeu código 0: o filho foi criado e executou normalmente.
+- A mesma execução confirmou limite efetivo 1, flags `0x00002008` e accounting inicial do processo principal igual a 1 ativo.
+- O resultado demonstra que a política atual ainda não impediu a execução do descendente; não determina, sozinho, se o filho foi associado ao Job.
+- A amostragem de `ActiveProcesses` em intervalos de 100 ms pode perder um processo de vida curta como `whoami.exe`.
+- Adicionados `JOB_TOTAL_PROCESSES_MAX`, `JOB_TOTAL_PROCESSES_FINAL` e `JOB_ACTIVE_PROCESSES_FINAL` para observar a contagem cumulativa e o estado final do Job.
+- `TotalProcesses` permitirá distinguir um filho contabilizado no Job de um filho que executou sem integrar a contagem desse Job, mesmo que sua vida útil seja menor que o intervalo de amostragem.
+- Nenhuma flag, limite, ACL, capability ou permissão foi alterada. Nenhuma integração ao aplicativo principal foi realizada.
+- Próxima validação: CI Windows e repetição manual do teste com `whoami.exe`; interpretar o total cumulativo antes de qualquer alteração da política de Job.
