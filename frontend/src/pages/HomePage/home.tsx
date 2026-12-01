@@ -17,6 +17,7 @@ import LeftBar from './sub-components/LeftBar/LeftBar';
 import MainContent from './sub-components/MainContent/MainContent';
 import CreateWindow from './sub-components/CreateWindows/CreateWindow';
 import { saveProjectContext } from '../../services/project-core';
+import { persistProjectManifest } from '../../services/project-disk-store';
 
 type ActiveGroup = 'files' | 'extension' | null;
 
@@ -70,7 +71,7 @@ export default function HomePage() {
   // ⚡ Lista de projetos, carregada do storage (persistente por id)
   const [projectsList, setProjectsList] = useState<StoredProject[]>([]);
 
-  const { SelectLightFile, ExportLightFile, CriarPastaDoProjeto } = useBridge();
+  const { SelectLightFile, ExportLightFile, CriarPastaDoProjeto, SalvarManifestoProjeto } = useBridge();
 
   // 📥 Carrega os projetos já salvos assim que a Home monta
   useEffect(() => {
@@ -133,13 +134,24 @@ export default function HomePage() {
       // 3. Persiste no storage, agora restaurando a config REAL do arquivo
       // (antes, o formato de texto antigo não guardava configProje/configGame
       // de forma recuperável, então todo import caía na config padrão)
+      const configImportada = configFromProject(projetoDecodificado);
+      const pastaImportada = await CriarPastaDoProjeto(
+        projetoDecodificado.name,
+        configImportada.scriptingMode,
+        configImportada.dimension,
+      );
       const projetoImportado = saveProjectContext({
         id: projetoDecodificado.ProjectID,
         image: projetoDecodificado.ImgUrl || 'assets/pngs/image-static.png',
         gameName: projetoDecodificado.name,
         gameInfo: projetoDecodificado.info,
-        config: configFromProject(projetoDecodificado),
+        config: configImportada,
         createdAt: Date.now(),
+        folderPath: pastaImportada,
+      });
+      await persistProjectManifest(projetoImportado.folderPath, projetoImportado.manifest, {
+        SalvarManifestoProjeto,
+        LerManifestoProjeto: async () => null,
       });
 
       console.group('🔓 PROJETO DESCOMPACTADO COM SUCESSO!');
@@ -252,17 +264,18 @@ export default function HomePage() {
     const isNovoProjeto = editingProjectId === null;
     const id = editingProjectId ?? Date.now();
 
-    // 📁 A pasta base só é criada UMA vez, no momento da criação — editar um
-    // projeto existente não deve gerar (ou mover) pasta nenhuma.
-    let folderPath: string | undefined;
-    if (isNovoProjeto) {
+    // Projetos legados sem pasta física recebem uma pasta na primeira edição.
+    const projetoExistente = editingProjectId === null
+      ? undefined
+      : projectsList.find((project) => project.id === editingProjectId);
+    let folderPath: string | undefined = projetoExistente?.folderPath;
+
+    if (!folderPath) {
       try {
         folderPath = await CriarPastaDoProjeto(InputGameName, config.scriptingMode, config.dimension);
-        console.log(`📁 Pasta do projeto criada em: ${folderPath}`);
+        console.log(`📁 Pasta do projeto preparada em: ${folderPath}`);
       } catch (error) {
-        // Falha ao criar a pasta não deve impedir salvar o projeto — só avisa.
-        console.error('Não foi possível criar a pasta base do projeto:', error);
-        alert('O projeto foi salvo, mas não foi possível criar a pasta no disco. Veja o console para detalhes.');
+        console.error('Não foi possível preparar a pasta física do projeto:', error);
       }
     }
 
@@ -272,9 +285,23 @@ export default function HomePage() {
       gameName: InputGameName,
       gameInfo: InputInfo || "Sem informações adicionais",
       config,
-      createdAt: Date.now(), // saveProject preserva o createdAt original se o id já existir
+      createdAt: projetoExistente?.createdAt ?? Date.now(),
       ...(folderPath ? { folderPath } : {}),
     });
+
+    if (projetoSalvo.folderPath) {
+      try {
+        await persistProjectManifest(projetoSalvo.folderPath, projetoSalvo.manifest, {
+          SalvarManifestoProjeto,
+          LerManifestoProjeto: async () => null,
+        });
+      } catch (error) {
+        console.error('O manifesto não pôde ser persistido no disco:', error);
+        alert('As alterações foram salvas no índice local, mas não foi possível gravar project.manifest. Verifique a pasta e tente salvar novamente.');
+      }
+    } else {
+      alert('O projeto foi salvo no índice local, mas ainda não possui persistência física. A bridge de arquivos não está disponível nesta plataforma.');
+    }
 
     setProjectsList((listaAtual) => {
       const semEsse = listaAtual.filter((p) => p.id !== id);
