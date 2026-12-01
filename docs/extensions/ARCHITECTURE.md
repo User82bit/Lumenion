@@ -209,6 +209,96 @@ Os exemplos demonstram a intenção do contrato e não constituem ainda o schema
 
 A comunicação com WebView2 é uma fronteira distinta: continuará usando o mecanismo de mensagens do WebView2, com validação de origem, conteúdo e schemas. Não se deve expor diretamente o pipe do runtime à interface web.
 
+
+### 7.4 Modelo padronizado de erros IPC
+
+Decisão aprovada: erros JSON-RPC 2.0 com códigos de domínio e dados estruturados do Lumenion.
+
+O sistema preservará os códigos reservados pelo JSON-RPC 2.0 para erros de protocolo e utilizará a faixa de erros de servidor -32000 a -32099 para códigos definidos pelo Lumenion.
+
+#### Códigos e categorias
+
+| Código | Categoria | Significado |
+|---:|---|---|
+| -32700 | PROTOCOL | Erro de parsing JSON |
+| -32600 | PROTOCOL | Requisição inválida |
+| -32601 | PROTOCOL | Método não encontrado |
+| -32602 | PROTOCOL | Parâmetros inválidos |
+| -32603 | INTERNAL | Erro interno JSON-RPC |
+| -32001 | AUTHENTICATION | Sessão ou identidade não autenticada |
+| -32002 | PERMISSION | Capacidade ou operação não autorizada |
+| -32003 | COMPATIBILITY | Contrato, módulo ou schema incompatível |
+| -32004 | RESOURCE | Limite de recurso ou quota excedido |
+| -32005 | EXECUTION | Operação solicitada falhou durante a execução |
+| -32006 | EXTENSION | Extensão indisponível, encerrada ou em estado inválido |
+| -32007 | INTERNAL | Falha interna do Host ou de um serviço do Lumenion |
+| -32008 | RESOURCE | Limite de frequência ou excesso de chamadas |
+
+Os códigos numéricos e as categorias são identificadores estáveis do contrato. Novos códigos poderão ser adicionados dentro da faixa reservada, sem reutilizar códigos já publicados. A mensagem textual é destinada à leitura humana e não deve ser interpretada por código da extensão; decisões programáticas devem usar o código e a categoria.
+
+#### Estrutura de resposta
+
+Erros definidos pelo Lumenion deverão incluir error.data com os campos padronizados:
+
+- category: categoria estável do erro.
+- retryable: indica se uma nova tentativa pode ser apropriada; não garante sucesso.
+- correlationId: identificador gerado pelo Host para relacionar a resposta aos registros internos.
+- details: objeto opcional e específico do código, limitado a campos públicos documentados.
+
+Exemplo ilustrativo:
+
+~~~json
+{
+  "jsonrpc": "2.0",
+  "id": 42,
+  "error": {
+    "code": -32002,
+    "message": "Operação não autorizada",
+    "data": {
+      "category": "PERMISSION",
+      "retryable": false,
+      "correlationId": "req-a82f91",
+      "details": {
+        "capability": "filesystem.write"
+      }
+    }
+  }
+}
+~~~
+
+#### Regras de segurança e tratamento
+
+- O Host produz e valida os códigos de domínio; extensões não podem declarar sua própria identidade ou forjar erros confiáveis em nome do Lumenion.
+- O campo message deve ser seguro para exposição e não conter segredos, caminhos internos, dados privados ou detalhes de implementação.
+- Stack traces, exceções internas, argumentos sensíveis e detalhes técnicos completos permanecem nos logs protegidos do Host, associados ao correlationId.
+- details deve seguir um schema público por código e conter somente dados necessários para a extensão reagir.
+- Erros originados por exceções arbitrárias da extensão devem ser normalizados pelo Host; a exceção original não será retransmitida como contrato confiável.
+- Erros de uma chamada devem ser localizados sempre que possível: uma falha de função ou módulo não deve encerrar toda a extensão automaticamente.
+- Uma notificação JSON-RPC não recebe resposta. Se o emissor precisar confirmar sucesso ou falha, deverá usar uma chamada com id; falhas no processamento de notificações serão registradas pelo Host e disponibilizadas por mecanismo de diagnóstico/evento documentado.
+- retryable=true não autoriza repetição ilimitada. A extensão deve respeitar limites, backoff e idempotência definidos pelo método.
+
+A matriz estabelece a semântica inicial. Os schemas definitivos de details, política de retry/backoff, catálogo completo de erros por módulo e testes de conformidade serão especificados junto aos contratos de cada módulo.
+
+### 7.5 Personalização visual da engine por extensões
+
+O Lumenion poderá permitir que extensões contribuam com a aparência da aplicação por meio do Design System e do módulo público ui, conforme a proposta documentada em [Design System e personalização visual por extensões](../architecture/design-system-extension-theming.md).
+
+A integração seguirá estas fronteiras:
+
+- A contribuição visual será declarativa e validada pelo Host; o pacote de tema não executará código para ser interpretado.
+- Extensões poderão registrar temas completos ou contribuições parciais somente quando os respectivos contratos e permissões forem disponibilizados.
+- O Host/Theme Registry validará manifesto, versão do schema, permissões, allowlist de tokens, tipos, unidades, faixas e assets antes de registrar ou aplicar a contribuição.
+- A ativação de tema de terceiros dependerá de escolha explícita do usuário, preview e possibilidade de rollback.
+- A API de aparência será uma capacidade específica do módulo ui; não criará um runtime, canal IPC ou sistema de permissões paralelo.
+- A contribuição visual não concede acesso a projetos, arquivos, processos, rede, DOM global ou serviços internos.
+- CSS global arbitrário, JavaScript injetado, alteração da estrutura/ordem da interface central e ocultação de controles de segurança não serão permitidos pelo modelo inicial.
+- Tokens essenciais de acessibilidade, foco, contraste e estados críticos permanecerão sob controle do Lumenion.
+- Falha ou incompatibilidade de um tema deverá resultar em rejeição/rollback da contribuição, sem impedir a inicialização da engine.
+
+A expressão “personalização da engine” neste contexto significa personalização da apresentação visual do Lumenion. Não significa permitir que uma extensão reescreva ou substitua o núcleo, o renderer, o runtime ou a lógica interna da engine. A evolução de componentes ou comportamento funcional exige APIs próprias, permissões específicas e revisão arquitetural separada.
+
+O contrato definitivo de temas, tokens, permissões e API permanece acompanhado pelo documento e TODO do Design System. Esta seção integra essa capacidade à arquitetura geral de extensões, sem declarar implementados os mecanismos descritos.
+
 ## 8. Permissões e operações sensíveis
 
 As permissões serão granulares, declaradas no manifesto e verificadas pelo Extension Manager. A extensão não pode conceder permissões a si mesma.
@@ -353,7 +443,7 @@ Os itens abaixo não devem ser considerados aprovados por inferência:
 - valores padrão e métricas para limites de CPU/memória;
 - ACLs detalhadas, associação segura do PID à instância supervisionada, proteção contra pipe hijacking, reconexão e timeouts do IPC;
 - política exata de ativação automática e callbacks de ciclo de vida;
-- schemas definitivos dos módulos da API, incluindo erros, notificações e regras de correlação;
+- schemas definitivos de detalhes de erro por módulo, política de retry/backoff, notificações e regras de correlação; os códigos e categorias comuns do IPC já estão definidos na seção 7.4;
 - estratégia de armazenamento de permissões e histórico/auditoria;
 - política de atualização, rollback e recuperação de falhas.
 
