@@ -1,7 +1,7 @@
 # Arquitetura de criação, configuração e ciclo de vida de projetos
 
 **Status do documento:** Em revisão  
-**Status da implementação:** Não iniciada  
+**Status da implementação:** Em desenvolvimento  
 **Escopo:** criação de projetos, editor de configurações, Game Editor, persistência e pacote `.light`.
 
 ## 1. Objetivo
@@ -416,3 +416,52 @@ A branch `feature/project-manifest-core` iniciou a implementação da fundação
 - Build, typecheck e testes automatizados devem ser executados antes de considerar esta etapa concluída.
 
 O estado detalhado e atualizado está no [TODO do ciclo de vida e configurações](../roadmap/project-configuration-todo.md).
+
+
+## 16. Primeira integração com persistência física
+
+A branch `feature/project-manifest-disk-persistence` implementa a primeira gravação física do manifesto no Windows, sem declarar concluída a migração de armazenamento.
+
+### Auditoria da bridge existente
+
+A bridge C#/MAUI em `Services/EngineServices.cs` já oferecia:
+- Criação da estrutura de diretórios em `Documents/Lumenion Projects/CSharp|LumenScript/<nome>`, apenas no Windows.
+- Seleção e leitura de arquivos `.light`.
+- Exportação de bytes para arquivo `.light` no Windows.
+- O hook `frontend/src/hooks/useBridge.ts` expunha essas operações e leitura da árvore do projeto.
+
+Não existia operação nativa de leitura ou gravação do manifesto. A criação de diretórios e a exportação também não estavam implementadas de forma multiplataforma.
+
+### Contrato físico inicial
+
+O arquivo passa a ser gravado na raiz do projeto:
+
+```text
+MeuProjeto/
+├── project.manifest
+├── Scripts/
+├── Scenes/
+├── Settings/
+└── Assets/
+```
+
+A bridge expõe duas operações:
+- `SalvarManifestoProjeto(caminhoPasta, manifestoJson)`
+- `LerManifestoProjeto(caminhoPasta)`
+
+Medidas implementadas:
+- O caminho precisa estar dentro de `Documents/Lumenion Projects`; caminhos externos são rejeitados.
+- O JSON deve conter `manifestVersion: 1`.
+- O tamanho máximo é 2 MB.
+- A gravação usa arquivo temporário na mesma pasta e substituição após a escrita, reduzindo o risco de deixar um manifesto parcial.
+- A camada TypeScript valida o manifesto antes da gravação e valida novamente o JSON lido.
+
+### Integração atual e limites
+
+A Home grava o manifesto quando cria, edita ou importa um projeto e quando a bridge Windows está disponível. Projetos legados sem pasta recebem uma pasta ao serem editados.
+
+Esta etapa ainda não muda a inicialização do Project Core para ler o disco como fonte de verdade. A listagem e abertura continuam usando o índice atual em `localStorage`. A próxima etapa deve implementar leitura/reconciliação, migração não destrutiva e recuperação do índice a partir dos diretórios.
+
+A gravação física ainda é Windows-only. Android, iOS e Mac Catalyst precisam de implementação própria com APIs de armazenamento apropriadas. A importação `.light` também ainda não extrai cenas, scripts e assets reais para a pasta; esta integração persiste somente o manifesto gerado pelo modelo atual. Assets selecionados pela interface ainda podem ser URLs temporárias `blob:` e precisam ser copiados para o diretório `Assets` antes de serem tratados como referências duráveis.
+
+Build C#/MAUI, typecheck, lint e testes automatizados permanecem pendentes; não considerar esta etapa homologada até sua execução.

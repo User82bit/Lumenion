@@ -45,13 +45,13 @@
 
 | Etapa | Status | Critério de conclusão |
 |---|---|---|
-| Auditar bridge C#/MAUI e operações de diretório/arquivo | Não iniciada | Fluxos atuais e limitações registrados |
-| Definir estrutura física oficial do projeto | Não iniciada | Layout e política de caminhos aprovados |
-| Persistir manifesto no diretório do projeto | Não iniciada | Leitura/gravação durável e validada |
+| Auditar bridge C#/MAUI e operações de diretório/arquivo | Concluída | Fluxos atuais e limitações registrados |
+| Definir estrutura física oficial do projeto | Em desenvolvimento | Layout e política de caminhos aprovados |
+| Persistir manifesto no diretório do projeto | Em desenvolvimento | Leitura/gravação durável e validada |
 | Persistir assets com IDs e caminhos estáveis | Não iniciada | Sem dependência de URL blob temporária |
 | Manter índice/cache local reconstruível | Não iniciada | localStorage não é fonte de verdade |
 | Migrar projetos legados | Não iniciada | Projetos existentes abrem sem perda de dados |
-| Implementar gravação segura/recuperação de falhas | Não iniciada | Falhas não deixam manifesto parcialmente gravado |
+| Implementar gravação segura/recuperação de falhas | Em desenvolvimento | Falhas não deixam manifesto parcialmente gravado |
 | Testar persistência e migração | Não iniciada | Testes automatizados e cenários reais aprovados |
 
 ## 4. Criação e editor de configurações
@@ -161,4 +161,46 @@ Atualizar este registro em cada etapa. Quando a documentação desta branch for 
 
 | Data | Branch/PR | Alterações | Testes/evidências | Status |
 |---|---|---|---|---|
-| 2026-11-27 | `feature/project-manifest-core` / PR #6 | Manifesto v1 inicial, Project Core, bloqueio de dimensão e contexto do Game Editor | Revisão estática concluída; CI sem execuções reportadas; build/typecheck e testes automatizados pendentes | Revisão |
+| 2026-11-27 | `feature/project-manifest-core` / [PR #6](https://github.com/User82bit/Lumenion/pull/6) | Manifesto v1 inicial, Project Core, bloqueio de dimensão e contexto do Game Editor | PR integrado em `homologa` em 2026-12-01; build/typecheck e testes automatizados continuam pendentes | Concluída |
+
+
+### Implementação de persistência física — `feature/project-manifest-disk-persistence`
+
+**Status:** Em desenvolvimento  
+**Branch:** `feature/project-manifest-disk-persistence`  
+**PR:** [#7 — feat: persist project manifest on disk](https://github.com/User82bit/Lumenion/pull/7), aberto para `homologa`.
+
+#### Auditoria da bridge C#/MAUI
+
+- [x] Confirmado que a bridge já cria diretórios de projeto em `Documents/Lumenion Projects/CSharp|LumenScript/<nome>` no Windows.
+- [x] Confirmado que a bridge anterior só oferecia operações de seleção/exportação de `.light`, criação de pasta e leitura de árvore; não havia leitura/gravação de `project.manifest`.
+- [x] Confirmado que a criação de pasta e salvamento nativo existentes não têm suporte equivalente implementado para todas as plataformas.
+- [x] Registrado que o frontend ainda usa `localStorage` para listar e carregar projetos; a gravação do manifesto físico é uma primeira etapa de persistência, não a migração completa da fonte de verdade.
+
+#### Alterações desta etapa
+
+- [x] Adicionar `SalvarManifestoProjeto` e `LerManifestoProjeto` à bridge C#.
+- [x] Limitar as operações à raiz `Documents/Lumenion Projects`, impedindo caminhos fora da pasta de projetos.
+- [x] Validar JSON e versão `manifestVersion: 1` no lado nativo.
+- [x] Limitar o manifesto a 2 MB.
+- [x] Gravar primeiro em arquivo temporário e substituir `project.manifest` somente após a escrita terminar.
+- [x] Expor as operações no hook `useBridge`.
+- [x] Criar `project-disk-store.ts` para validar antes de gravar e validar novamente ao ler.
+- [x] Gravar o manifesto ao criar, editar ou importar um projeto quando a pasta física estiver disponível.
+- [ ] Carregar o manifesto físico na inicialização e reconciliar o índice local sem perda de dados.
+- [ ] Migrar projetos legados automaticamente e tratar conflitos de identidade/caminho.
+- [ ] Implementar operações equivalentes para Android, iOS e Mac Catalyst.
+- [ ] Adicionar testes automatizados e executar build C#/MAUI + TypeScript.
+
+#### Limitações e riscos conhecidos
+
+- O suporte nativo desta entrega é somente Windows, alinhado ao suporte já existente de criação de diretórios. Outras plataformas retornam erro explícito em vez de simular persistência.
+- O `localStorage` ainda alimenta a lista e a abertura dos projetos. O manifesto físico é gravado como cópia durável, mas ainda não é a autoridade de leitura na inicialização.
+- Projetos antigos sem `folderPath` recebem uma pasta ao serem editados; a migração não é automática para todos os projetos.
+- A importação atual de `.light` ainda não extrai todos os arquivos reais do pacote. Esta etapa cria a pasta e grava o manifesto resultante, sem afirmar que cenas, scripts e assets foram restaurados fisicamente.
+- Imagens selecionadas ainda podem usar URLs `blob:`; a cópia dos arquivos para Assets e a troca por referências estáveis ficam para a etapa de assets.
+- Build e testes não foram executados neste ambiente; a etapa permanece em desenvolvimento até validação do CI e testes locais.
+
+| Data | Branch/PR | Alterações | Testes/evidências | Status |
+|---|---|---|---|---|
+| 2026-12-01 | `feature/project-manifest-disk-persistence` / [PR #7](https://github.com/User82bit/Lumenion/pull/7) | Auditoria da bridge e primeira gravação/leitura física de `project.manifest` no Windows; integração com criação, edição e importação | PR aberto; sem execuções de workflow/status check reportadas; build e testes pendentes | Revisão |
