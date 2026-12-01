@@ -16,6 +16,7 @@ internal static class Program
     private const uint WaitObject0 = 0;
     private const uint WaitTimeout = 258;
     private const int ErrorAlreadyExistsHResult = unchecked((int)0x800700B7);
+    private static string CurrentStage = "startup";
 
     public static int Main(string[] args)
     {
@@ -43,7 +44,8 @@ internal static class Program
         }
         catch (Exception exception)
         {
-            Console.Error.WriteLine($"POC_FAILED: {exception.GetType().Name}: {exception.Message}");
+            string nativeCode = exception is Win32Exception win32 ? $" (Win32={win32.NativeErrorCode}, 0x{win32.NativeErrorCode:X8})" : string.Empty;
+            Console.Error.WriteLine($"POC_FAILED at [{CurrentStage}]: {exception.GetType().Name}{nativeCode}: {exception.Message}");
             return 1;
         }
     }
@@ -59,13 +61,17 @@ internal static class Program
 
         try
         {
+            CurrentStage = "CreateAppContainerProfile";
             int hr = NativeMethods.CreateAppContainerProfile(
                 ProfileName, "Lumenion Sandbox PoC",
                 "Perfil experimental sem capacidades opcionais.",
                 IntPtr.Zero, 0, out appContainerSid);
 
             if (hr == ErrorAlreadyExistsHResult)
+            {
+                CurrentStage = "DeriveAppContainerSidFromAppContainerName";
                 Marshal.ThrowExceptionForHR(NativeMethods.DeriveAppContainerSidFromAppContainerName(ProfileName, out appContainerSid));
+            }
             else
                 Marshal.ThrowExceptionForHR(hr);
 
@@ -79,17 +85,21 @@ internal static class Program
             securityCapabilitiesPtr = Marshal.AllocHGlobal(Marshal.SizeOf<SECURITY_CAPABILITIES>());
             Marshal.StructureToPtr(securityCapabilities, securityCapabilitiesPtr, false);
 
+            CurrentStage = "InitializeProcThreadAttributeList-size-probe";
             _ = NativeMethods.InitializeProcThreadAttributeList(IntPtr.Zero, 1, 0, out nuint attributeListSize);
             attributeList = Marshal.AllocHGlobal(checked((int)attributeListSize));
+            CurrentStage = "InitializeProcThreadAttributeList-initialize";
             if (!NativeMethods.InitializeProcThreadAttributeList(attributeList, 1, 0, out _))
                 throw new Win32Exception(Marshal.GetLastWin32Error());
 
+            CurrentStage = "UpdateProcThreadAttribute";
             if (!NativeMethods.UpdateProcThreadAttribute(
                 attributeList, 0, (IntPtr)ProcThreadAttributeSecurityCapabilities,
                 securityCapabilitiesPtr, (nuint)Marshal.SizeOf<SECURITY_CAPABILITIES>(),
                 IntPtr.Zero, IntPtr.Zero))
                 throw new Win32Exception(Marshal.GetLastWin32Error());
 
+            CurrentStage = "CreateJobObject";
             job = NativeMethods.CreateJobObject(IntPtr.Zero, null);
             if (job == IntPtr.Zero)
                 throw new Win32Exception(Marshal.GetLastWin32Error());
@@ -103,6 +113,7 @@ internal static class Program
             try
             {
                 Marshal.StructureToPtr(limits, limitsPtr, false);
+                CurrentStage = "SetInformationJobObject";
                 if (!NativeMethods.SetInformationJobObject(job, 9, limitsPtr,
                     (uint)Marshal.SizeOf<JOBOBJECT_EXTENDED_LIMIT_INFORMATION>()))
                     throw new Win32Exception(Marshal.GetLastWin32Error());
@@ -125,6 +136,7 @@ internal static class Program
             string commandLine = $"\"{executable}\" {arguments}".Trim();
             string? workingDirectory = Path.GetDirectoryName(executable);
 
+            CurrentStage = "CreateProcessW";
             if (!NativeMethods.CreateProcess(
                 executable, new StringBuilder(commandLine),
                 IntPtr.Zero, IntPtr.Zero, false,
@@ -132,17 +144,21 @@ internal static class Program
                 IntPtr.Zero, workingDirectory, ref startupInfo, out processInfo))
                 throw new Win32Exception(Marshal.GetLastWin32Error());
 
+            CurrentStage = "AssignProcessToJobObject";
             if (!NativeMethods.AssignProcessToJobObject(job, processInfo.Process))
                 throw new Win32Exception(Marshal.GetLastWin32Error());
 
+            CurrentStage = "IsProcessInJob";
             if (!NativeMethods.IsProcessInJob(processInfo.Process, job, out bool inJob) || !inJob)
                 throw new InvalidOperationException("O processo não foi confirmado dentro do Job Object.");
 
+            CurrentStage = "OpenProcessToken";
             if (!NativeMethods.OpenProcessToken(processInfo.Process, TokenQuery, out IntPtr token))
                 throw new Win32Exception(Marshal.GetLastWin32Error());
 
             try
             {
+                CurrentStage = "GetTokenInformation(TokenIsAppContainer)";
                 if (!NativeMethods.GetTokenInformation(token, TokenIsAppContainer,
                     out int isAppContainer, sizeof(int), out _))
                     throw new Win32Exception(Marshal.GetLastWin32Error());
@@ -160,9 +176,11 @@ internal static class Program
             Console.WriteLine($"EXECUTABLE={executable}");
             Console.WriteLine("OPTIONAL_CAPABILITIES=0");
 
+            CurrentStage = "ResumeThread";
             if (NativeMethods.ResumeThread(processInfo.Thread) == uint.MaxValue)
                 throw new Win32Exception(Marshal.GetLastWin32Error());
 
+            CurrentStage = "WaitForSingleObject";
             uint waitResult = NativeMethods.WaitForSingleObject(processInfo.Process, 30_000);
             if (waitResult == WaitTimeout)
             {
@@ -175,6 +193,7 @@ internal static class Program
                 throw new Win32Exception(Marshal.GetLastWin32Error());
             processFinished = true;
 
+            CurrentStage = "GetExitCodeProcess";
             if (!NativeMethods.GetExitCodeProcess(processInfo.Process, out uint exitCode))
                 throw new Win32Exception(Marshal.GetLastWin32Error());
 
