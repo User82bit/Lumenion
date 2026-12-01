@@ -23,7 +23,7 @@
 | Instalar workload MAUI Android | Concluída | Workload instalado antes do restore |
 | Restaurar dependências | Concluída | Etapa de restore configurada para o alvo Android |
 | Compilar em Release | Concluída | Etapa de build configurada com `--no-restore` |
-| Executar workflow no GitHub Actions | Em desenvolvimento | Execução real concluída sem erros |
+| Executar workflow no GitHub Actions | Revisão | PR #12: frontend aprovado; backend falhou em dois erros de compilação C# (CS0050 e CS0246) |
 
 ## 2. Frontend TypeScript / TSX
 
@@ -36,7 +36,7 @@
 | Executar lint | Concluída | Etapa `npm run lint` configurada |
 | Verificar projetos TypeScript | Concluída | Etapa `npx tsc -b --pretty false` configurada |
 | Gerar build de produção | Concluída | Etapa `npm run build` configurada |
-| Executar workflow no GitHub Actions | Em desenvolvimento | Execução real concluída sem erros |
+| Executar workflow no GitHub Actions | Concluída | PR #12: lint, TypeScript e build Vite passaram |
 
 ## 3. Integração e homologação
 
@@ -66,3 +66,14 @@
 | Data | Branch/PR | Alterações | Testes/evidências | Status |
 |---|---|---|---|---|
 | 2026-12-01 | `ci/backend-frontend-quality-gates` / [PR #10](https://github.com/User82bit/Lumenion/pull/10) | Workflows independentes; backend ajustado após falha do pacote Android legado; documentação e índice atualizados | Frontend passou no commit anterior; nova execução em andamento. Backend anterior falhou na preparação do SDK; workflow corrigido em validação | Revisão |
+
+
+## 6. Análise da execução consolidada — PR #12
+
+- Execução analisada: [run #46632871936](https://github.com/User82bit/Lumenion/actions/runs/46632871936).
+- Frontend: aprovado em todas as etapas, incluindo instalação, lint e build.
+- Backend: workload MAUI Android e restore aprovados; build falhou com:
+  - `CS0050` — `ExtensionsService.WriteCMD` retornava tipo menos acessível que o método.
+  - `CS0246` — `JsBridge.razor` não resolvia o tipo `EngineService` por uma injeção não utilizada sem namespace importado.
+- Correções aplicadas na branch `feature/project-manifest-directory-discovery`; aguardar nova execução para comprovar a correção.
+- Não marcar o gate de backend como concluído até o job Android passar.

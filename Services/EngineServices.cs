@@ -10,6 +10,14 @@ using System.Runtime.InteropServices.WindowsRuntime;
 
 namespace Lumenion.Services;
 
+
+public sealed class ProjectDirectoryEntry
+{
+    public string Name { get; init; } = string.Empty;
+    public string FolderPath { get; init; } = string.Empty;
+    public string ScriptingMode { get; init; } = string.Empty;
+}
+
 public class EngineService
 {
     [JSInvokable("AbrirSelecionadorDeArquivo")]
@@ -140,6 +148,98 @@ public class EngineService
 #endif
     }
 
+
+    /// <summary>
+    /// Lista somente projetos diretos das categorias CSharp e LumenScript
+    /// que possuam um project.manifest. Não percorre subpastas nem segue reparse points.
+    /// </summary>
+    [JSInvokable("ListarProjetosNoDisco")]
+    public static Task<ProjectDirectoryEntry[]> ListarProjetosNoDisco()
+    {
+#if WINDOWS
+        var projectsRoot = Path.GetFullPath(Path.Combine(
+            Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments),
+            "Lumenion Projects"
+        ));
+        if (!Directory.Exists(projectsRoot)
+            || (File.GetAttributes(projectsRoot) & FileAttributes.ReparsePoint) != 0)
+            return Task.FromResult(Array.Empty<ProjectDirectoryEntry>());
+
+        var results = new List<ProjectDirectoryEntry>();
+        var categories = new[]
+        {
+            (Folder: "CSharp", Mode: "csharp"),
+            (Folder: "LumenScript", Mode: "lumen"),
+        };
+
+        foreach (var category in categories)
+        {
+            var categoryRoot = Path.GetFullPath(Path.Combine(projectsRoot, category.Folder));
+            if (!Directory.Exists(categoryRoot)
+                || (File.GetAttributes(categoryRoot) & FileAttributes.ReparsePoint) != 0)
+                continue;
+
+            try
+            {
+                foreach (var directoryPath in Directory.EnumerateDirectories(categoryRoot, "*", SearchOption.TopDirectoryOnly))
+                {
+                    try
+                    {
+                        var directory = new DirectoryInfo(directoryPath);
+                        if ((directory.Attributes & FileAttributes.ReparsePoint) != 0)
+                            continue;
+
+                        var fullPath = Path.GetFullPath(directory.FullName);
+                        if (directory.Parent == null)
+                            continue;
+
+                        var parentPath = Path.GetFullPath(directory.Parent.FullName);
+                        if (!string.Equals(parentPath, categoryRoot, StringComparison.OrdinalIgnoreCase))
+                            continue;
+
+                        var manifestPath = Path.Combine(fullPath, "project.manifest");
+                        if (!File.Exists(manifestPath))
+                            continue;
+
+                        var manifestAttributes = File.GetAttributes(manifestPath);
+                        if ((manifestAttributes & FileAttributes.ReparsePoint) != 0)
+                            continue;
+
+                        results.Add(new ProjectDirectoryEntry
+                        {
+                            Name = directory.Name,
+                            FolderPath = fullPath,
+                            ScriptingMode = category.Mode,
+                        });
+                    }
+                    catch (UnauthorizedAccessException)
+                    {
+                        // Uma pasta inacessível não impede a recuperação das demais.
+                    }
+                    catch (IOException)
+                    {
+                        // Uma pasta removida durante a enumeração é ignorada.
+                    }
+                }
+            }
+            catch (UnauthorizedAccessException)
+            {
+                // A categoria inacessível não impede a leitura da outra categoria.
+            }
+            catch (IOException)
+            {
+                // A categoria pode ter sido removida durante a enumeração.
+            }
+        }
+
+        return Task.FromResult(results
+            .OrderBy(project => project.Name, StringComparer.OrdinalIgnoreCase)
+            .ToArray());
+#else
+        throw new PlatformNotSupportedException("A enumeração de projetos físicos ainda está disponível somente no Windows.");
+#endif
+    }
+
     private const long MaxProjectManifestBytes = 2 * 1024 * 1024;
 
     private static string ResolveProjectDirectory(string projectDirectory)
@@ -151,14 +251,33 @@ public class EngineService
             Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments),
             "Lumenion Projects"
         ));
-        var allowedPrefix = projectsRoot.TrimEnd(Path.DirectorySeparatorChar) + Path.DirectorySeparatorChar;
         var fullPath = Path.GetFullPath(projectDirectory);
+        if (!Directory.Exists(projectsRoot)
+            || (File.GetAttributes(projectsRoot) & FileAttributes.ReparsePoint) != 0)
+            throw new UnauthorizedAccessException("A raiz de projetos não é válida.");
 
-        if (!fullPath.StartsWith(allowedPrefix, StringComparison.OrdinalIgnoreCase))
-            throw new UnauthorizedAccessException("O caminho informado não pertence à pasta de projetos do Lumenion.");
+        var allowedParents = new[]
+        {
+            Path.GetFullPath(Path.Combine(projectsRoot, "CSharp")),
+            Path.GetFullPath(Path.Combine(projectsRoot, "LumenScript")),
+        };
+        var directoryParent = Path.GetDirectoryName(fullPath);
+        if (directoryParent == null)
+            throw new UnauthorizedAccessException("O caminho informado não é uma pasta válida de projeto.");
+
+        var parentPath = Path.GetFullPath(directoryParent);
+        if (!allowedParents.Any(parent => string.Equals(parent, parentPath, StringComparison.OrdinalIgnoreCase)))
+            throw new UnauthorizedAccessException("O caminho informado não é uma pasta direta de projeto do Lumenion.");
+
+        if (!Directory.Exists(parentPath)
+            || (File.GetAttributes(parentPath) & FileAttributes.ReparsePoint) != 0)
+            throw new UnauthorizedAccessException("A categoria de projetos não é válida.");
 
         if (!Directory.Exists(fullPath))
             throw new DirectoryNotFoundException("A pasta do projeto não existe.");
+
+        if ((File.GetAttributes(fullPath) & FileAttributes.ReparsePoint) != 0)
+            throw new UnauthorizedAccessException("Pastas de projeto que redirecionam para outro local não são aceitas.");
 
         return fullPath;
     }
@@ -211,6 +330,9 @@ public class EngineService
 
         if (!File.Exists(manifestPath))
             return null;
+
+        if ((File.GetAttributes(manifestPath) & FileAttributes.ReparsePoint) != 0)
+            throw new UnauthorizedAccessException("O arquivo project.manifest não pode ser um link para outro local.");
 
         var fileInfo = new FileInfo(manifestPath);
         if (fileInfo.Length > MaxProjectManifestBytes)
