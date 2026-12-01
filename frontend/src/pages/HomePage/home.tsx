@@ -135,11 +135,19 @@ export default function HomePage() {
       // (antes, o formato de texto antigo não guardava configProje/configGame
       // de forma recuperável, então todo import caía na config padrão)
       const configImportada = configFromProject(projetoDecodificado);
-      const pastaImportada = await CriarPastaDoProjeto(
-        projetoDecodificado.name,
-        configImportada.scriptingMode,
-        configImportada.dimension,
-      );
+      let pastaImportada: string | undefined;
+
+      try {
+        pastaImportada = await CriarPastaDoProjeto(
+          projetoDecodificado.name,
+          configImportada.scriptingMode,
+          configImportada.dimension,
+        );
+      } catch (error) {
+        console.error('Não foi possível criar a pasta física do projeto importado:', error);
+        alert('O projeto será importado para o índice local, mas a persistência física não está disponível nesta plataforma.');
+      }
+
       const projetoImportado = saveProjectContext({
         id: projetoDecodificado.ProjectID,
         image: projetoDecodificado.ImgUrl || 'assets/pngs/image-static.png',
@@ -147,11 +155,19 @@ export default function HomePage() {
         gameInfo: projetoDecodificado.info,
         config: configImportada,
         createdAt: Date.now(),
-        folderPath: pastaImportada,
+        ...(pastaImportada ? { folderPath: pastaImportada } : {}),
       });
-      await persistProjectManifest(projetoImportado.folderPath, projetoImportado.manifest, {
-        SalvarManifestoProjeto,
-      });
+
+      if (projetoImportado.folderPath) {
+        try {
+          await persistProjectManifest(projetoImportado.folderPath, projetoImportado.manifest, {
+            SalvarManifestoProjeto,
+          });
+        } catch (error) {
+          console.error('O manifesto do projeto importado não pôde ser persistido:', error);
+          alert('O projeto foi importado para o índice local, mas project.manifest não pôde ser gravado no disco.');
+        }
+      }
 
       console.group('🔓 PROJETO DESCOMPACTADO COM SUCESSO!');
       console.log('ID do Projeto:', projetoImportado.id);
