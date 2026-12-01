@@ -196,3 +196,16 @@ A etapa de diagnóstico consulta a configuração efetiva do Job com `QueryInfor
 - `JOB_TOTAL_PROCESSES_AT_ASSIGN`, `JOB_ACTIVE_PROCESSES_AT_ASSIGN` e `JOB_TERMINATED_PROCESSES_AT_ASSIGN`: contadores observados depois de `AssignProcessToJobObject` e antes de `ResumeThread`.
 
 O processo principal já deve estar contabilizado no Job nesse ponto. Se os contadores continuarem zerados, a telemetria/accounting precisa ser corrigida antes de interpretar qualquer tentativa de criação de descendente. Se o limite efetivo não for 1 ou as flags não incluírem `JOB_OBJECT_LIMIT_ACTIVE_PROCESS`, investigar a configuração antes de alterar a política. Nenhuma permissão ou limite é alterado por esta instrumentação.
+
+
+### Contagem cumulativa de processos associados ao Job
+
+O accounting também registra `JOB_TOTAL_PROCESSES_MAX` e `JOB_TOTAL_PROCESSES_FINAL`, além de `JOB_ACTIVE_PROCESSES_FINAL`. Diferentemente de `ActiveProcesses`, que pode não observar um descendente de vida curta durante a amostragem, `TotalProcesses` é cumulativo para processos associados ao Job.
+
+Interpretação do teste de descendente:
+
+- Se `TotalProcesses` final for 2 ou maior, o processo descendente foi contabilizado como associado ao Job, mesmo que tenha terminado antes da próxima amostra.
+- Se `TotalProcesses` final permanecer 1, embora o teste confirme que o filho executou e terminou, há evidência de que ele não foi contabilizado nesse Job; investigar herança/breakaway e a cadeia de processos.
+- Correlacionar com `TotalTerminatedProcesses` e o resultado observado pelo Node.js. Não concluir bloqueio apenas pelo exit code do launcher.
+
+A instrumentação não altera flags, limites, ACLs ou capabilities.
