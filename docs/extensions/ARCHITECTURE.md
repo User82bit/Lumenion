@@ -445,6 +445,10 @@ Os testes deverão incluir casos negativos: a operação deve falhar no Windows,
 Esta especificação não declara o sandbox implementado. O perfil final, capabilities, quotas e compatibilidade deverão ser confirmados por prova de conceito e revisão de segurança antes da implementação de produção.
 
 
+### 7.8 Modelo de ameaças e fronteiras de confiança
+
+Os ativos, atores, fronteiras de confiança, cenários de ataque, controles e critérios de aceitação do sistema de extensões estão consolidados em [Modelo de ameaças — Sistema de extensões](SECURITY-THREAT-MODEL.md). Esse documento complementa a política de sandbox da seção 7.7 e deve ser revisado antes da implementação de produção.
+
 ## 8. Permissões e operações sensíveis
 
 As permissões serão granulares, declaradas no manifesto e verificadas pelo Extension Manager. A extensão não pode conceder permissões a si mesma.
