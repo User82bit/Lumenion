@@ -3,7 +3,7 @@
 **Status:** Em desenvolvimento — especificação arquitetural  
 **Escopo deste documento:** registrar decisões aprovadas e propostas ainda pendentes antes da implementação.  
 **Plataforma-alvo inicial:** Windows  
-**Branch de trabalho:** `docs/extensions-ipc-auth`  
+**Branch de trabalho:** `docs/extensions-ipc-contract`  
 **Destino do PR:** `homologa`
 
 > Este documento descreve o contrato arquitetural planejado. Não representa funcionalidades já implementadas.
@@ -160,6 +160,53 @@ A autenticação identifica e valida o processo conectado; **não concede permis
 
 Detalhes ainda pendentes de especificação: algoritmo e parâmetros criptográficos, derivação/armazenamento de chaves ou credenciais, formato do handshake, associação entre PID e instância de processo, ACLs exatas, proteção contra pipe hijacking e corrida de conexão, expiração, reconexão e rotação.
 
+### 7.3 Versionamento do contrato e estrutura lógica das mensagens
+
+Decisão aprovada: **JSON-RPC 2.0 com metadados versionados do Lumenion**.
+
+O protocolo de transporte e chamada continuará sendo JSON-RPC 2.0. O Lumenion manterá uma camada própria de metadados para identificar a versão do contrato da plataforma e permitir evolução independente dos módulos da Extension API.
+
+Princípios aprovados:
+
+- A versão do protocolo JSON-RPC permanece `2.0`; ela não será usada para representar a versão da API do Lumenion.
+- Metadados específicos do Lumenion acompanharão as mensagens que precisem de contexto de contrato, incluindo a versão negociada do contrato do Lumenion e informações de correlação/diagnóstico necessárias.
+- Os contratos e schemas serão versionados por módulo, permitindo que módulos evoluam sem exigir que todos compartilhem o mesmo número de versão.
+- Durante o estabelecimento do canal autenticado, Host e runtime negociarão a compatibilidade das versões de contrato suportadas antes de liberar chamadas normais da API.
+- O nome dos métodos não incorporará obrigatoriamente o número da versão (por exemplo, não será necessário criar `filesystem.v1.readFile` apenas para versionar o contrato).
+- O Host validará formato, versão, método, parâmetros e resultado conforme os schemas registrados; mensagens inválidas ou incompatíveis serão rejeitadas antes de alcançar serviços internos.
+- A negociação de compatibilidade não substitui a autorização por operação nem os controles de identidade do canal.
+
+Exemplo ilustrativo de chamada com metadados do Lumenion:
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": "request-001",
+  "method": "filesystem.readFile",
+  "params": {
+    "path": "project/config.json"
+  },
+  "meta": {
+    "lumenionContract": "1.0",
+    "requestId": "request-001"
+  }
+}
+```
+
+Exemplo ilustrativo de resposta JSON-RPC:
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": "request-001",
+  "result": {
+    "content": "{}"
+  }
+}
+```
+
+Os exemplos demonstram a intenção do contrato e não constituem ainda o schema definitivo. A especificação técnica deverá definir quais mensagens carregam metadados, o formato exato de negociação, a política para versões incompatíveis, os schemas de erro, correlação, notificações e limites de mensagens. Metadados adicionais não poderão ser usados para declarar identidade ou permissões confiáveis por si só; esses dados serão derivados e validados pelo Host a partir da sessão autenticada.
+
 A comunicação com WebView2 é uma fronteira distinta: continuará usando o mecanismo de mensagens do WebView2, com validação de origem, conteúdo e schemas. Não se deve expor diretamente o pipe do runtime à interface web.
 
 ## 8. Permissões e operações sensíveis
@@ -300,12 +347,13 @@ Os itens abaixo não devem ser considerados aprovados por inferência:
 
 - protocolo específico de mensagens entre WebView2 e a camada de UI, incluindo validação de origem e schemas;
 - parâmetros criptográficos, gestão de credenciais e especificação detalhada do handshake IPC;
+- schema definitivo dos metadados Lumenion, mensagem de negociação de compatibilidade e política de incompatibilidade entre versões;
 - formato final do manifesto e do pacote;
 - algoritmo de assinatura, verificação de integridade e cadeia de confiança do Marketplace;
 - valores padrão e métricas para limites de CPU/memória;
 - ACLs detalhadas, associação segura do PID à instância supervisionada, proteção contra pipe hijacking, reconexão e timeouts do IPC;
 - política exata de ativação automática e callbacks de ciclo de vida;
-- schemas definitivos dos módulos da API;
+- schemas definitivos dos módulos da API, incluindo erros, notificações e regras de correlação;
 - estratégia de armazenamento de permissões e histórico/auditoria;
 - política de atualização, rollback e recuperação de falhas.
 
