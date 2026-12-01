@@ -228,3 +228,17 @@ Saídas adicionadas:
 O CI mantém um processo Node.js descendente por até cinco segundos, mas encerra o processo pai com sucesso tanto no evento `error` quanto no evento `exit`. Essa etapa é diagnóstica: o resultado é interpretado pelos PIDs observados e pelos contadores do Job, não pelo exit code do processo principal. Se `JOB_DESCENDANT_PID_OBSERVED=true`, há evidência direta de que o PID esteve na lista do Job durante uma amostra. Se for `false`, isso não prova por si só que a associação foi recusada: correlacionar com os contadores e a duração do descendente.
 
 A consulta é uma fotografia instantânea; um processo muito breve ainda pode não ser observado. O teste de cinco segundos reduz essa possibilidade. Nenhuma configuração de limite, flag, ACL, capability ou permissão é alterada por essa instrumentação.
+
+
+## Diagnóstico explícito do limite de processos do Job Object
+
+O modo `--job-assignment-probe` cria um segundo processo com o mesmo token AppContainer, suspenso e fora do Job, enquanto o processo principal já ocupa o limite ativo configurado. Em seguida tenta associá-lo explicitamente ao mesmo Job Object usando `AssignProcessToJobObject`.
+
+```powershell
+$nodePath = (Get-Command node.exe).Source
+dotnet run --project .\\experiments\\windows-sandbox\\WindowsSandbox.Poc.csproj -c Release -- --job-assignment-probe `"$nodePath`" -e `"process.exit(0)`"
+```
+
+O segundo processo nunca é retomado e é encerrado pelo launcher antes de continuar o teste principal. A saída registra o retorno da associação, o erro Win32 (capturado imediatamente quando a chamada falha), a resposta de `IsProcessInJob` e a presença do PID na lista do Job.
+
+Este teste isola a associação explícita e não substitui o teste de criação automática de descendentes via Node/libuv. Um erro diferente de limite excedido deve ser tratado como inconclusivo, sem ampliar permissões.
