@@ -18,7 +18,7 @@ import MainContent from './sub-components/MainContent/MainContent';
 import CreateWindow from './sub-components/CreateWindows/CreateWindow';
 import { saveProjectContext } from '../../services/project-core';
 import { persistProjectManifest } from '../../services/project-disk-store';
-import { reconcileProjectsWithDisk } from '../../services/project-reconciliation';
+import { rebuildProjectIndexFromDisk } from '../../services/project-reconciliation';
 import { applyProjectTemplate, type ProjectTemplateId } from '../../services/project-templates';
 
 type ActiveGroup = 'files' | 'extension' | null;
@@ -87,11 +87,11 @@ export default function HomePage() {
   // ⚡ Lista de projetos, carregada do storage (persistente por id)
   const [projectsList, setProjectsList] = useState<StoredProject[]>([]);
 
-  const { SelectLightFile, ExportLightFile, CriarPastaDoProjeto, SalvarManifestoProjeto, LerManifestoProjeto } = useBridge();
-  const manifestBridgeRef = useRef({ LerManifestoProjeto, SalvarManifestoProjeto });
-  manifestBridgeRef.current = { LerManifestoProjeto, SalvarManifestoProjeto };
+  const { SelectLightFile, ExportLightFile, CriarPastaDoProjeto, SalvarManifestoProjeto, LerManifestoProjeto, ListarProjetosNoDisco } = useBridge();
+  const manifestBridgeRef = useRef({ LerManifestoProjeto, SalvarManifestoProjeto, ListarProjetosNoDisco });
+  manifestBridgeRef.current = { LerManifestoProjeto, SalvarManifestoProjeto, ListarProjetosNoDisco };
 
-  // 📥 Reconcilia o índice local com project.manifest antes de exibir a lista.
+  // 📥 Reconstrói o índice a partir dos manifestos físicos e depois reconcilia registros legados.
   useEffect(() => {
     let active = true;
 
@@ -100,7 +100,7 @@ export default function HomePage() {
       setProjectsList(localProjects);
 
       try {
-        const result = await reconcileProjectsWithDisk(manifestBridgeRef.current);
+        const result = await rebuildProjectIndexFromDisk(manifestBridgeRef.current);
         if (!active) return;
 
         setProjectsList(result.projects);
