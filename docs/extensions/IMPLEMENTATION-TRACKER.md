@@ -40,7 +40,7 @@ Este arquivo acompanha o processo completo. Atualizar os estados durante cada et
 | Especificação de reconexão e recuperação de runtimes | Concluído | Nova autenticação/negociação por sessão, sem replay automático não idempotente, reinício isolado e circuit breaker. |
 | Especificação do sandbox Windows para runtimes Node.js | Concluído | Política proposta: AppContainer preferencial e obrigatório para execução não confiável, Restricted Token, Job Objects, ACLs isoladas e Node Permission Model complementar; prova de conceito e revisão de segurança pendentes. |
 | Modelo de ameaças e fronteiras de confiança | Revisão | Ativos, atores, 16 cenários de ameaça, controles, riscos residuais e critérios de aceitação registrados em `SECURITY-THREAT-MODEL.md`; revisão especializada e evidências de teste pendentes. |
-| Prova de conceito AppContainer + Job Object | Em desenvolvimento | PRs #21–#26 integradas. Node.js 24, timer libuv, negação de enumeração de USERPROFILE e allowlist explícita passaram manualmente; CI #32 e Backend .NET MAUI #22 da PR #26 concluídos com sucesso, incluindo a negação de leitura por hard link. Em andamento: negação de processos descendentes. Reparse points, IPC, rede, Restricted Token e revisão de segurança permanecem pendentes. |
+| Prova de conceito AppContainer + Job Object | Em desenvolvimento | PRs #21–#37 integradas. AppContainer, Job Object, Node.js 24, timer libuv, negação de enumeração de USERPROFILE e allowlist/hard link validados conforme evidências registradas. O probe manual confirmou recusa de segunda associação explícita (`ERROR_NOT_ENOUGH_QUOTA`, Win32 1816) com limite ativo 1; o CI do probe precisa de correção de quoting e nova execução. A criação automática de descendentes ainda requer investigação, pois teste anterior observou dois PIDs no Job. Reparse points, IPC, rede, Restricted Token e revisão de segurança permanecem pendentes. |
 | Definição dos limites de recursos | Concluído | Limites globais e individuais configuráveis. |
 | Definição de compatibilidade | Concluído | Resolver adaptativo com aliases oficiais e desativação localizada de operações incompatíveis. |
 | Definição da entrega gradual da API | Concluído | Três fases de módulos registradas na especificação. |
@@ -198,7 +198,6 @@ Este arquivo acompanha o processo completo. Atualizar os estados durante cada et
 - A consulta inicial agora valida explicitamente o comportamento esperado: retorno `false`, erro Win32 122 e tamanho diferente de zero.
 - Nenhum fallback fora do AppContainer ou ampliação de permissões foi introduzido.
 - Próxima validação: CI Windows e execução manual completa, incluindo criação do processo, associação ao Job Object e verificação do token AppContainer.
-
 
 ### 2026-12-01 — Validação do processo filho e ajuste do smoke test
 
@@ -415,3 +414,17 @@ Este arquivo acompanha o processo completo. Atualizar os estados durante cada et
 - O CI Windows executa o probe e exige que a segunda associação seja recusada; também exige que o segundo processo não apareça como membro.
 - Nenhuma integração ao aplicativo principal foi realizada.
 - Próxima validação: CI Windows e execução manual no Windows do usuário; comparar a associação explícita com a criação automática de descendentes via Node/libuv.
+
+### 2026-12-01 — Resultado manual do limite de associação do Job Object
+
+**Status:** Revisão — associação explícita recusada corretamente em execução manual; CI Windows requer correção do comando PowerShell.
+
+- PR #37 foi integrada à `homologa` (merge commit `41f710f9ab2166e1fc4b6c02af30d5104cfd364a`).
+- A execução manual confirmou `JOB_ACTIVE_PROCESS_LIMIT_EFFECTIVE=1` e flags `0x00002008` (limite de processos ativos + encerramento ao fechar o Job).
+- Com o processo principal já ocupando o único slot, `AssignProcessToJobObject` recusou a associação explícita do segundo processo: `JOB_SECOND_ASSIGNMENT_SUCCEEDED=false`, `JOB_SECOND_ASSIGNMENT_WIN32_ERROR=1816` (`ERROR_NOT_ENOUGH_QUOTA`), `JOB_SECOND_PROCESS_IN_JOB=false` e `JOB_SECOND_PID_IN_JOB_LIST=false`.
+- `JOB_PROCESS_IDS_MAX_COUNT=1` e `JOB_PROCESS_IDS_SEEN` continha somente o PID principal durante o probe. Isso confirma o enforcement do limite na associação explícita, sem alterar o limite ou conceder permissões.
+- `JOB_SECOND_PROCESS_EXIT_CODE=0` é resultado da limpeza controlada: o probe encerra o segundo processo suspenso com `TerminateProcess(..., 0)`; não significa que ele foi retomado ou executou o comando.
+- O CI da PR #37 compilou o experimento e passou pelos smoke tests AppContainer/Job, Node.js/libuv e pelos jobs de frontend/backend. A etapa do probe não chegou a executar: o PowerShell passou aspas literais no caminho do Node, e o launcher reportou executável inexistente. Portanto, o workflow não validou o comportamento do probe.
+- Próxima correção: construir os argumentos como array PowerShell e invocar `dotnet run` com splatting, evitando quoting manual do caminho. Reexecutar CI e confirmar o mesmo erro 1816 no runner.
+- A validação explícita não resolve a discrepância do teste anterior de criação automática de descendentes via Node/libuv, que observou dois PIDs no Job com limite reportado como 1. Manter esse caso aberto para investigação separada.
+- Nenhuma ACL, capability, permissão, limite ou flag foi alterada; nenhuma integração ao aplicativo principal foi realizada.
