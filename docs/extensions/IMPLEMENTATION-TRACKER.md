@@ -1,7 +1,7 @@
 # Acompanhamento — Sistema de Extensões
 
 **Status geral:** Em desenvolvimento  
-**Branch de documentação:** `docs/extensions-windows-sandbox`  
+**Branch de trabalho desta etapa:** `poc/windows-appcontainer-launcher`  
 **Branch de homologação:** `homologa`
 
 Este arquivo acompanha o processo completo. Atualizar os estados durante cada etapa; não marcar uma etapa como concluída sem evidência.
@@ -40,6 +40,7 @@ Este arquivo acompanha o processo completo. Atualizar os estados durante cada et
 | Especificação de reconexão e recuperação de runtimes | Concluído | Nova autenticação/negociação por sessão, sem replay automático não idempotente, reinício isolado e circuit breaker. |
 | Especificação do sandbox Windows para runtimes Node.js | Concluído | Política proposta: AppContainer preferencial e obrigatório para execução não confiável, Restricted Token, Job Objects, ACLs isoladas e Node Permission Model complementar; prova de conceito e revisão de segurança pendentes. |
 | Modelo de ameaças e fronteiras de confiança | Revisão | Ativos, atores, 16 cenários de ameaça, controles, riscos residuais e critérios de aceitação registrados em `SECURITY-THREAT-MODEL.md`; revisão especializada e evidências de teste pendentes. |
+| Prova de conceito AppContainer + Job Object | Em desenvolvimento | Launcher experimental isolado em `experiments/windows-sandbox/`; cria processo suspenso sem capacidades opcionais, associa Job Object e valida token/associação antes de retomar. Build e smoke test Windows pendentes no CI; Node.js, IPC e testes negativos não implementados. |
 | Definição dos limites de recursos | Concluído | Limites globais e individuais configuráveis. |
 | Definição de compatibilidade | Concluído | Resolver adaptativo com aliases oficiais e desativação localizada de operações incompatíveis. |
 | Definição da entrega gradual da API | Concluído | Três fases de módulos registradas na especificação. |
@@ -56,6 +57,20 @@ Este arquivo acompanha o processo completo. Atualizar os estados durante cada et
 | PR para `homologa` | Não iniciado | PR aberto com resumo, testes, riscos e documentação. |
 
 ## Registro de trabalho
+
+### 2026-12-01 — Primeiro estágio da prova de conceito Windows Sandbox
+
+**Status:** Em desenvolvimento — código experimental criado; execução em Windows e validação técnica ainda pendentes.
+
+- Inspecionada a estrutura atual do repositório: aplicativo principal .NET MAUI, mantido separado do experimento.
+- Criado projeto .NET 10 independente em `experiments/windows-sandbox/`, sem referência ao projeto MAUI e sem integração ao Host.
+- Implementado launcher nativo experimental que cria/recupera perfil AppContainer sem capacidades opcionais, prepara `STARTUPINFOEX`, cria processo suspenso, associa Job Object com limite de um processo e encerramento do grupo, valida `TokenIsAppContainer` e associação ao Job antes de retomar a thread.
+- Adicionado smoke test padrão com `whoami.exe`, timeout e encerramento do processo em caso de falha.
+- Adicionado workflow Windows para build e execução do smoke test em pull requests.
+- Registradas limitações: sem Node.js/libuv, Restricted Token, Named Pipes, ACLs de runtime ou testes negativos completos.
+- Não foi possível executar APIs Win32 neste ambiente de desenvolvimento; nenhum resultado de execução foi presumido. O CI Windows e a execução em máquina Windows são necessários para evidência.
+- Nenhuma integração ao aplicativo principal foi realizada.
+
 
 ### 2026-12-01 — Versionamento do contrato IPC
 

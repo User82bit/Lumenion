@@ -445,6 +445,12 @@ Os testes deverão incluir casos negativos: a operação deve falhar no Windows,
 Esta especificação não declara o sandbox implementado. O perfil final, capabilities, quotas e compatibilidade deverão ser confirmados por prova de conceito e revisão de segurança antes da implementação de produção.
 
 
+#### Prova de conceito isolada
+
+O primeiro estágio experimental do launcher AppContainer + Job Object está em `experiments/windows-sandbox/`. Ele cria um perfil sem capacidades opcionais, inicia um executável suspenso com `STARTUPINFOEX`, associa o processo a um Job Object e verifica token/associação antes de retomar a thread. O executável padrão de smoke test é `whoami.exe`.
+
+O PoC é independente do aplicativo MAUI e não é código de produção. A compilação e execução em Windows devem ser comprovadas pelo workflow `Windows Sandbox PoC`; a compatibilidade com Node.js/libuv, ACLs mínimas, Restricted Token, Named Pipes e os testes negativos continuam pendentes. Falha em aplicar ou verificar o isolamento deve interromper o teste, sem fallback para execução irrestrita. Consulte `experiments/windows-sandbox/README.md` para instruções, limitações e próximos estágios.
+
 ### 7.8 Modelo de ameaças e fronteiras de confiança
 
 Os ativos, atores, fronteiras de confiança, cenários de ataque, controles e critérios de aceitação do sistema de extensões estão consolidados em [Modelo de ameaças — Sistema de extensões](SECURITY-THREAT-MODEL.md). Esse documento complementa a política de sandbox da seção 7.7 e deve ser revisado antes da implementação de produção.
