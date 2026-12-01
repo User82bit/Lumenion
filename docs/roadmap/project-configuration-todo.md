@@ -168,7 +168,7 @@ Atualizar este registro em cada etapa. Quando a documentação desta branch for 
 
 **Status:** Em desenvolvimento  
 **Branch:** `feature/project-manifest-disk-persistence`  
-**PR:** será registrado após a abertura para `homologa`.
+**PR:** [#7 — feat: persist project manifest on disk](https://github.com/User82bit/Lumenion/pull/7), aberto para `homologa`.
 
 #### Auditoria da bridge C#/MAUI
 
@@ -203,4 +203,4 @@ Atualizar este registro em cada etapa. Quando a documentação desta branch for 
 
 | Data | Branch/PR | Alterações | Testes/evidências | Status |
 |---|---|---|---|---|
-| 2026-12-01 | `feature/project-manifest-disk-persistence` | Auditoria da bridge e primeira gravação/leitura física de `project.manifest` no Windows; integração com criação, edição e importação | Revisão estática; build e testes pendentes | Revisão |
+| 2026-12-01 | `feature/project-manifest-disk-persistence` / [PR #7](https://github.com/User82bit/Lumenion/pull/7) | Auditoria da bridge e primeira gravação/leitura física de `project.manifest` no Windows; integração com criação, edição e importação | PR aberto; sem execuções de workflow/status check reportadas; build e testes pendentes | Revisão |
