@@ -188,7 +188,10 @@ public class EngineService
                             continue;
 
                         var fullPath = Path.GetFullPath(directory.FullName);
-                        var parentPath = Path.GetFullPath(directory.Parent?.FullName ?? string.Empty);
+                        if (directory.Parent == null)
+                            continue;
+
+                        var parentPath = Path.GetFullPath(directory.Parent.FullName);
                         if (!string.Equals(parentPath, categoryRoot, StringComparison.OrdinalIgnoreCase))
                             continue;
 
@@ -252,8 +255,11 @@ public class EngineService
             Path.GetFullPath(Path.Combine(projectsRoot, "CSharp")),
             Path.GetFullPath(Path.Combine(projectsRoot, "LumenScript")),
         };
-        var parentPath = Path.GetFullPath(Path.GetDirectoryName(fullPath) ?? string.Empty);
+        var directoryParent = Path.GetDirectoryName(fullPath);
+        if (directoryParent == null)
+            throw new UnauthorizedAccessException("O caminho informado não é uma pasta válida de projeto.");
 
+        var parentPath = Path.GetFullPath(directoryParent);
         if (!allowedParents.Any(parent => string.Equals(parent, parentPath, StringComparison.OrdinalIgnoreCase)))
             throw new UnauthorizedAccessException("O caminho informado não é uma pasta direta de projeto do Lumenion.");
 
