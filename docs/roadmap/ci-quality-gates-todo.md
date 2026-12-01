@@ -23,7 +23,7 @@
 | Instalar workload MAUI Android | Concluída | Workload instalado antes do restore |
 | Restaurar dependências | Concluída | Etapa de restore configurada para o alvo Android |
 | Compilar em Release | Concluída | Etapa de build configurada com `--no-restore` |
-| Executar workflow no GitHub Actions | Não iniciada | Execução real concluída sem erros |
+| Executar workflow no GitHub Actions | Em desenvolvimento | Execução real concluída sem erros |
 
 ## 2. Frontend TypeScript / TSX
 
@@ -36,7 +36,7 @@
 | Executar lint | Concluída | Etapa `npm run lint` configurada |
 | Verificar projetos TypeScript | Concluída | Etapa `npx tsc -b --pretty false` configurada |
 | Gerar build de produção | Concluída | Etapa `npm run build` configurada |
-| Executar workflow no GitHub Actions | Não iniciada | Execução real concluída sem erros |
+| Executar workflow no GitHub Actions | Em desenvolvimento | Execução real concluída sem erros |
 
 ## 3. Integração e homologação
 
@@ -57,10 +57,12 @@
 - O backend usa Linux para compilar o alvo `net10.0-android`, instalando Java 17, Android SDK e workload `maui-android`. Os alvos iOS, Mac Catalyst e Windows não são compilados neste runner Linux.
 - O frontend usa Node.js 22, instalação reproduzível via lockfile, Oxlint, TypeScript build mode e Vite.
 - O workflow não usa `continue-on-error`: falhas de lint, tipos ou compilação reprovam o job.
-- A configuração dos comandos está implementada, mas nenhum resultado de execução é considerado aprovado até os workflows rodarem no GitHub Actions.
+- A primeira execução do backend falhou antes da compilação: `android-actions/setup-android@v3` tentou instalar o pacote legado `tools`, que não existe mais no repositório do SDK. A etapa foi removida e substituída pelo alvo oficial `InstallAndroidDependencies` do MAUI, que provisiona os componentes Android necessários.
+- O frontend passou em uma execução real (lint, TypeScript e Vite) no commit anterior. Uma nova execução está sendo feita para o HEAD mais recente.
+- A configuração do backend corrigida ainda precisa concluir restore e build; não marcar os checks como aprovados antes disso.
 
 ## 5. Registro de execução
 
 | Data | Branch/PR | Alterações | Testes/evidências | Status |
 |---|---|---|---|---|
-| 2026-12-01 | `ci/backend-frontend-quality-gates` / [PR #10](https://github.com/User82bit/Lumenion/pull/10) | Workflows independentes de backend e frontend; documentação e índice atualizados | Revisão estática das configurações; execução real pendente | Revisão |
+| 2026-12-01 | `ci/backend-frontend-quality-gates` / [PR #10](https://github.com/User82bit/Lumenion/pull/10) | Workflows independentes; backend ajustado após falha do pacote Android legado; documentação e índice atualizados | Frontend passou no commit anterior; nova execução em andamento. Backend anterior falhou na preparação do SDK; workflow corrigido em validação | Revisão |
