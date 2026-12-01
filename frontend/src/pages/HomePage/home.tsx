@@ -260,7 +260,6 @@ export default function HomePage() {
       return;
     }
 
-    const isNovoProjeto = editingProjectId === null;
     const id = editingProjectId ?? Date.now();
 
     // Projetos legados sem pasta física recebem uma pasta na primeira edição.
