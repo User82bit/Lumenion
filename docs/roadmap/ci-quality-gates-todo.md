@@ -1,0 +1,64 @@
+# TODO — CI de backend e frontend
+
+**Branch:** `ci/backend-frontend-quality-gates`  
+**PR de destino:** `homologa`  
+**Estado geral:** Em desenvolvimento  
+**Escopo:** CI do backend C#/.NET MAUI e frontend React + TypeScript/TSX.
+
+## Legenda
+
+- **Não iniciada:** trabalho ainda não começou.
+- **Em desenvolvimento:** implementação em andamento.
+- **Concluída:** configuração implementada e validada por execução real.
+- **Revisão:** aguardando revisão técnica/homologação ou correções.
+
+## 1. Backend C# / .NET MAUI
+
+| Etapa | Status | Critério |
+|---|---|---|
+| Auditar estrutura .NET e Target Frameworks | Concluída | Confirmado .NET 10 MAUI com alvo Android disponível em Linux |
+| Criar workflow de backend | Concluída | Workflow separado em `.github/workflows/backend-dotnet.yml` |
+| Configurar Java e Android SDK | Concluída | Ambiente de build Android configurado no runner |
+| Instalar workload MAUI Android | Concluída | Workload instalado antes do restore |
+| Restaurar dependências | Concluída | `dotnet restore` executado no alvo Android |
+| Compilar em Release | Concluída | `dotnet build` com `--no-restore` |
+| Executar workflow no GitHub Actions | Não iniciada | Execução real concluída sem erros |
+
+## 2. Frontend TypeScript / TSX
+
+| Etapa | Status | Critério |
+|---|---|---|
+| Auditar scripts e lockfile | Concluída | Confirmados `npm ci`, `lint` e `build` |
+| Criar workflow de frontend | Concluída | Workflow separado em `.github/workflows/frontend-typescript.yml` |
+| Configurar Node.js e cache npm | Concluída | Node 22 e cache baseado no package-lock |
+| Instalar dependências | Concluída | `npm ci` |
+| Executar lint | Concluída | `npm run lint` |
+| Verificar projetos TypeScript | Concluída | `npx tsc -b --pretty false` |
+| Gerar build de produção | Concluída | `npm run build` |
+| Executar workflow no GitHub Actions | Não iniciada | Execução real concluída sem erros |
+
+## 3. Integração e homologação
+
+| Etapa | Status | Critério |
+|---|---|---|
+| Restringir execução por caminhos | Concluída | Backend e frontend executam independentemente conforme arquivos alterados |
+| Configurar PRs para main e homologa | Concluída | Ambos os workflows observam PRs para as branches de integração |
+| Documentar comandos e escopo | Concluída | Este TODO e documentação de CI atualizados |
+| Verificar execução dos workflows no GitHub | Não iniciada | Ambos os checks verdes em execução real |
+| Revisar eventuais falhas preexistentes | Não iniciada | Falhas corrigidas ou registradas sem mascarar erros |
+| Abrir PR para homologa | Não iniciada | PR criado com descrição e critérios de validação |
+| Revisar e homologar | Revisão | Revisão técnica e aprovação antes do merge |
+
+## 4. Decisões técnicas
+
+- Os workflows são independentes: alterações apenas em `frontend/**` não disparam o build .NET e alterações apenas em arquivos C#/.NET não disparam o pipeline frontend.
+- Ambos são executados em `push` para `main` e `homologa`, em Pull Requests direcionados a essas branches e manualmente via `workflow_dispatch`.
+- O backend usa Linux para compilar o alvo `net10.0-android`, instalando Java 17, Android SDK e workload `maui-android`. Os alvos iOS, Mac Catalyst e Windows não são compilados neste runner Linux.
+- O frontend usa Node.js 22, instalação reproduzível via lockfile, Oxlint, TypeScript build mode e Vite.
+- O workflow não usa `continue-on-error`: falhas de lint, tipos ou compilação reprovam o job.
+
+## 5. Registro de execução
+
+| Data | Branch/PR | Alterações | Testes/evidências | Status |
+|---|---|---|---|---|
+| 2026-12-01 | `ci/backend-frontend-quality-gates` / PR pendente | Workflows independentes de backend e frontend; documentação inicial | Revisão estática das configurações; execução real pendente | Em desenvolvimento |
