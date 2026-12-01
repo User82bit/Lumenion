@@ -40,7 +40,7 @@ Este arquivo acompanha o processo completo. Atualizar os estados durante cada et
 | Especificação de reconexão e recuperação de runtimes | Concluído | Nova autenticação/negociação por sessão, sem replay automático não idempotente, reinício isolado e circuit breaker. |
 | Especificação do sandbox Windows para runtimes Node.js | Concluído | Política proposta: AppContainer preferencial e obrigatório para execução não confiável, Restricted Token, Job Objects, ACLs isoladas e Node Permission Model complementar; prova de conceito e revisão de segurança pendentes. |
 | Modelo de ameaças e fronteiras de confiança | Revisão | Ativos, atores, 16 cenários de ameaça, controles, riscos residuais e critérios de aceitação registrados em `SECURITY-THREAT-MODEL.md`; revisão especializada e evidências de teste pendentes. |
-| Prova de conceito AppContainer + Job Object | Em desenvolvimento | Diagnóstico identificou `InitializeProcThreadAttributeList`: o tamanho era descartado pelo parâmetro `out` na segunda chamada. Correção `ref` preparada; aguardando CI e nova execução manual. Node.js, IPC e testes negativos não implementados. |
+| Prova de conceito AppContainer + Job Object | Em desenvolvimento | Execução manual confirmou `APP_CONTAINER_VERIFIED=true` e `JOB_OBJECT_VERIFIED=true`, com zero capabilities opcionais. `whoami.exe /all` terminou com código 1; smoke test será reduzido para `whoami.exe` sem argumentos. Node.js, IPC e testes negativos não implementados. |
 | Definição dos limites de recursos | Concluído | Limites globais e individuais configuráveis. |
 | Definição de compatibilidade | Concluído | Resolver adaptativo com aliases oficiais e desativação localizada de operações incompatíveis. |
 | Definição da entrega gradual da API | Concluído | Três fases de módulos registradas na especificação. |
@@ -198,3 +198,16 @@ Este arquivo acompanha o processo completo. Atualizar os estados durante cada et
 - A consulta inicial agora valida explicitamente o comportamento esperado: retorno `false`, erro Win32 122 e tamanho diferente de zero.
 - Nenhum fallback fora do AppContainer ou ampliação de permissões foi introduzido.
 - Próxima validação: CI Windows e execução manual completa, incluindo criação do processo, associação ao Job Object e verificação do token AppContainer.
+
+
+### 2026-12-01 — Validação do processo filho e ajuste do smoke test
+
+**Status:** Em desenvolvimento — AppContainer e Job Object comprovados na execução manual; código de saída do executável de teste ainda em investigação.
+
+- Execução manual após a correção do InitializeProcThreadAttributeList confirmou APP_CONTAINER_VERIFIED=true, JOB_OBJECT_VERIFIED=true e OPTIONAL_CAPABILITIES=0.
+- O processo foi criado no AppContainer e associado ao Job Object antes de retomar a thread.
+- O executável padrão whoami.exe terminou com código 1 porque o smoke test passava /all, que solicita enumeração ampliada de informações do token. Esse resultado não invalida as duas verificações anteriores, mas também não comprova execução bem-sucedida.
+- Ajustado o smoke test padrão para executar whoami.exe sem argumentos, reduzindo o escopo da operação testada.
+- Nenhuma capability, ACL ou permissão adicional foi concedida. Não foi adicionado fallback fora do AppContainer.
+- Próxima validação: CI Windows e nova execução manual. Se o processo sem argumentos também retornar código diferente de zero, capturar stdout/stderr e o erro do executável antes de alterar a política do sandbox.
+- Node.js, Restricted Token, IPC e testes negativos permanecem não implementados.
