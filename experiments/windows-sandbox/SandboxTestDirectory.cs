@@ -9,13 +9,15 @@ internal sealed class SandboxTestDirectory : IDisposable
 
     private readonly string _rootDirectory;
 
-    private SandboxTestDirectory(string rootDirectory, string allowedDirectory)
+    private SandboxTestDirectory(string rootDirectory, string allowedDirectory, string hardLinkPath)
     {
         _rootDirectory = rootDirectory;
         AllowedDirectory = allowedDirectory;
+        HardLinkPath = hardLinkPath;
     }
 
     public string AllowedDirectory { get; }
+    public string HardLinkPath { get; }
 
     public static SandboxTestDirectory Create(IntPtr appContainerSid)
     {
@@ -40,7 +42,15 @@ internal sealed class SandboxTestDirectory : IDisposable
             SetProtectedDacl(allowed,
                 $"D:P(A;OICI;FA;;;SY)(A;OICI;FA;;;{userSid})(A;OICI;0x1301bf;;;{appSid})");
 
-            return new SandboxTestDirectory(root, allowed);
+            // Criar um arquivo fora da allowlist e um hard link dentro dela.
+            // O hard link mantém o descritor de segurança do arquivo de origem.
+            string outsideFile = Path.Combine(root, "outside-secret.txt");
+            string hardLink = Path.Combine(allowed, "linked-outside-secret.txt");
+            File.WriteAllText(outsideFile, "must-not-be-readable-through-hardlink");
+            if (!NativeMethods.CreateHardLink(hardLink, outsideFile, IntPtr.Zero))
+                throw new Win32Exception(Marshal.GetLastWin32Error());
+
+            return new SandboxTestDirectory(root, allowed, hardLink);
         }
         catch
         {
@@ -106,6 +116,10 @@ internal sealed class SandboxTestDirectory : IDisposable
         [DllImport("advapi32.dll", SetLastError = true, CharSet = CharSet.Unicode,
             EntryPoint = "ConvertSidToStringSidW")]
         internal static extern bool ConvertSidToStringSid(IntPtr sid, out IntPtr stringSid);
+
+        [DllImport("kernel32.dll", SetLastError = true, CharSet = CharSet.Unicode,
+            EntryPoint = "CreateHardLinkW")]
+        internal static extern bool CreateHardLink(string fileName, string existingFileName, IntPtr securityAttributes);
 
         [DllImport("kernel32.dll")]
         internal static extern IntPtr LocalFree(IntPtr memory);

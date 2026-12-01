@@ -40,7 +40,7 @@ Este arquivo acompanha o processo completo. Atualizar os estados durante cada et
 | Especificação de reconexão e recuperação de runtimes | Concluído | Nova autenticação/negociação por sessão, sem replay automático não idempotente, reinício isolado e circuit breaker. |
 | Especificação do sandbox Windows para runtimes Node.js | Concluído | Política proposta: AppContainer preferencial e obrigatório para execução não confiável, Restricted Token, Job Objects, ACLs isoladas e Node Permission Model complementar; prova de conceito e revisão de segurança pendentes. |
 | Modelo de ameaças e fronteiras de confiança | Revisão | Ativos, atores, 16 cenários de ameaça, controles, riscos residuais e critérios de aceitação registrados em `SECURITY-THREAT-MODEL.md`; revisão especializada e evidências de teste pendentes. |
-| Prova de conceito AppContainer + Job Object | Em desenvolvimento | PRs #21–#25 integradas. Node.js 24, timer libuv e negação de enumeração de USERPROFILE passaram manualmente/CI conforme evidências registradas. PR #26 prepara allowlist de filesystem com DACL explícita e mínima; execução Windows/CI dessa etapa e validações IPC, rede, processos descendentes e revisão de segurança continuam pendentes. |
+| Prova de conceito AppContainer + Job Object | Em desenvolvimento | PRs #21–#26 integradas. Node.js 24, timer libuv, negação de enumeração de USERPROFILE e allowlist explícita de filesystem passaram manualmente; job Windows do CI da PR #26 passou. Os demais workflows dessa revisão ainda estavam em execução na última consulta. Hard links, reparse points, IPC, rede, processos descendentes e revisão de segurança permanecem pendentes. |
 | Definição dos limites de recursos | Concluído | Limites globais e individuais configuráveis. |
 | Definição de compatibilidade | Concluído | Resolver adaptativo com aliases oficiais e desativação localizada de operações incompatíveis. |
 | Definição da entrega gradual da API | Concluído | Três fases de módulos registradas na especificação. |
@@ -256,7 +256,7 @@ Este arquivo acompanha o processo completo. Atualizar os estados durante cada et
 
 ### 2026-12-01 — Allowlist explícita de filesystem no AppContainer
 
-**Status:** Em desenvolvimento — implementação experimental preparada em branch própria; build, CI Windows e execução manual pendentes.
+**Status:** Concluído — PR #26 integrada em `homologa`; teste manual do usuário e job Windows do CI aprovados.
 
 - PR #25 foi verificada como merged em `homologa`; o workflow Continuous Integration associado ao head SHA terminou com sucesso.
 - A execução manual do usuário confirmou sucesso no teste negativo de enumeração do diretório raiz do perfil do usuário.
@@ -270,3 +270,19 @@ Este arquivo acompanha o processo completo. Atualizar os estados durante cada et
 - Nenhuma integração ao aplicativo principal, capability opcional ou acesso geral ao perfil foi introduzido.
 - Limites: a evidência cobre apenas os caminhos e operações exercitados; reparse points, hard links, outros caminhos, APIs nativas, rede, IPC e processos descendentes permanecem fora do escopo.
 - Próxima validação: compilar e executar em Windows via CI e máquina local. Se houver falha de acesso, revisar o código Win32/ACL específico sem ampliar permissões de forma genérica.
+
+
+### 2026-12-01 — Teste negativo de hard link fora da allowlist
+
+**Status:** Em desenvolvimento — fixture e teste automatizado preparados em branch própria; CI Windows e execução manual pendentes.
+
+- PR #26 foi verificada como merged em `homologa`.
+- O usuário confirmou sucesso na execução manual do teste de allowlist explícita.
+- O job Windows do workflow Continuous Integration da PR #26 concluiu com sucesso, incluindo build do PoC, smoke test AppContainer/Job Object, inicialização Node.js, timer libuv, negação de enumeração de USERPROFILE e teste de allowlist.
+- Os workflows completos Continuous Integration (run #32) e Backend .NET MAUI (run #22) foram posteriormente verificados como concluídos com sucesso.
+- A nova etapa prepara um arquivo protegido no diretório-pai e um hard link para esse arquivo dentro de `allowed`.
+- O Node.js deve falhar ao ler o hard link com `EACCES` ou `EPERM`, mesmo estando o nome do hard link dentro do diretório autorizado.
+- O fixture é criado pelo host no mesmo volume e não altera a DACL do arquivo de origem para conceder acesso ao AppContainer.
+- Nenhuma capability opcional ou integração ao produto principal foi adicionada.
+- Limites: o teste não cobre symbolic links, junctions, mount points, todos os reparse points, IPC, rede ou processos descendentes.
+- Próxima validação: build e execução no runner Windows e repetição manual. Se a criação do hard link falhar, investigar a causa nativa sem ignorar o teste nem ampliar permissões.
