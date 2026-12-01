@@ -1,0 +1,79 @@
+# Windows Sandbox PoC
+
+**Status:** Em desenvolvimento — primeiro estágio de inicialização AppContainer + Job Object.  
+**Escopo:** experimento isolado; não integra nem altera o aplicativo Lumenion.  
+**Plataforma:** Windows 10/11 x64 (a matriz final de versões ainda precisa ser definida).
+
+## Objetivo deste estágio
+
+Validar a sequência nativa mínima antes de adicionar Node.js e IPC:
+
+1. Criar/recuperar um perfil AppContainer dedicado ao PoC, sem capacidades opcionais.
+2. Preparar `STARTUPINFOEX` com `PROC_THREAD_ATTRIBUTE_SECURITY_CAPABILITIES`.
+3. Criar um processo suspenso dentro do AppContainer.
+4. Associar o processo a um Job Object com limite de um processo e encerramento do grupo ao fechar o handle.
+5. Verificar o token AppContainer e a associação ao Job Object antes de retomar a thread primária.
+6. Aguardar o processo e registrar o código de saída.
+
+O executável padrão é `whoami.exe`, localizado no diretório System32. Ele é usado apenas para validar a criação e execução de um processo básico no perfil isolado.
+
+## Pré-requisitos
+
+- Windows 10/11.
+- .NET SDK 10 instalado.
+- Terminal PowerShell.
+- Não executar como administrador, salvo se a política local exigir; o teste deve preferir o menor privilégio possível.
+
+## Compilar e executar
+
+Na raiz do repositório:
+
+```powershell
+dotnet build .\experiments\windows-sandbox\WindowsSandbox.Poc.csproj -c Release
+dotnet run --project .\experiments\windows-sandbox\WindowsSandbox.Poc.csproj -c Release
+```
+
+Saída esperada em caso de sucesso:
+
+```text
+APP_CONTAINER_VERIFIED=true
+JOB_OBJECT_VERIFIED=true
+EXECUTABLE=C:\Windows\System32\whoami.exe
+OPTIONAL_CAPABILITIES=0
+CHILD_EXIT_CODE=0
+```
+
+Um erro de criação, associação, verificação ou execução deve ser tratado como falha do experimento. Não há fallback para iniciar o processo fora do AppContainer.
+
+É possível informar outro executável e argumentos para investigação manual:
+
+```powershell
+dotnet run --project .\experiments\windows-sandbox\WindowsSandbox.Poc.csproj -c Release -- "C:\caminho\programa.exe" "--argumento"
+```
+
+Esse recurso não concede permissões adicionais. Um executável inacessível ao AppContainer deve falhar; não ampliar ACLs automaticamente para fazê-lo funcionar.
+
+## Limitações conhecidas deste estágio
+
+- Ainda não executa Node.js nem prova compatibilidade com libuv.
+- Ainda não implementa Restricted Token adicional.
+- Ainda não configura redirecionamento de stdout/stderr.
+- Ainda não mede quotas de CPU/memória nem testa criação de processos descendentes.
+- Ainda não valida bloqueio de rede, arquivos do usuário, credenciais, dispositivos ou Named Pipes.
+- O perfil AppContainer é persistente no Windows e o PoC não o remove automaticamente.
+- A implementação de P/Invoke é experimental e precisa de revisão de ABI, arquitetura x64/ARM64 e tratamento de erros antes de qualquer reutilização.
+- Compilar em CI não comprova o comportamento real das APIs de segurança. A execução deve ocorrer em runner Windows ou máquina de teste isolada.
+
+## Próximos estágios
+
+1. Executar o primeiro estágio em Windows e registrar versão do SO, arquitetura, SDK e saída completa.
+2. Testar execução do Node.js fixado pelo projeto dentro do AppContainer sem capacidades opcionais.
+3. Investigar ACL mínima para leitura/execução do runtime sem ampliar acesso a arquivos do usuário.
+4. Adicionar testes negativos de filesystem, rede, processos filhos e acesso cruzado.
+5. Adicionar Restricted Token e avaliar compatibilidade com o modelo de Job Object.
+6. Prototipar Named Pipes com ACL restritiva, handshake e validação PID/instância.
+7. Fazer revisão de segurança antes de considerar qualquer código reutilizável pelo Host.
+
+## Segurança
+
+Este projeto não deve ser usado para executar extensões de produção. O PoC não constitui sandbox completo, não é certificado e não protege contra vulnerabilidades no Windows/kernel ou no próprio launcher. Nunca executar pacotes desconhecidos fora de uma VM ou ambiente descartável durante os testes.
