@@ -161,7 +161,8 @@ public class EngineService
             Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments),
             "Lumenion Projects"
         ));
-        if (!Directory.Exists(projectsRoot))
+        if (!Directory.Exists(projectsRoot)
+            || (File.GetAttributes(projectsRoot) & FileAttributes.ReparsePoint) != 0)
             return Task.FromResult(Array.Empty<ProjectDirectoryEntry>());
 
         var results = new List<ProjectDirectoryEntry>();
@@ -174,7 +175,8 @@ public class EngineService
         foreach (var category in categories)
         {
             var categoryRoot = Path.GetFullPath(Path.Combine(projectsRoot, category.Folder));
-            if (!Directory.Exists(categoryRoot))
+            if (!Directory.Exists(categoryRoot)
+                || (File.GetAttributes(categoryRoot) & FileAttributes.ReparsePoint) != 0)
                 continue;
 
             try
@@ -250,6 +252,10 @@ public class EngineService
             "Lumenion Projects"
         ));
         var fullPath = Path.GetFullPath(projectDirectory);
+        if (!Directory.Exists(projectsRoot)
+            || (File.GetAttributes(projectsRoot) & FileAttributes.ReparsePoint) != 0)
+            throw new UnauthorizedAccessException("A raiz de projetos não é válida.");
+
         var allowedParents = new[]
         {
             Path.GetFullPath(Path.Combine(projectsRoot, "CSharp")),
@@ -262,6 +268,10 @@ public class EngineService
         var parentPath = Path.GetFullPath(directoryParent);
         if (!allowedParents.Any(parent => string.Equals(parent, parentPath, StringComparison.OrdinalIgnoreCase)))
             throw new UnauthorizedAccessException("O caminho informado não é uma pasta direta de projeto do Lumenion.");
+
+        if (!Directory.Exists(parentPath)
+            || (File.GetAttributes(parentPath) & FileAttributes.ReparsePoint) != 0)
+            throw new UnauthorizedAccessException("A categoria de projetos não é válida.");
 
         if (!Directory.Exists(fullPath))
             throw new DirectoryNotFoundException("A pasta do projeto não existe.");
