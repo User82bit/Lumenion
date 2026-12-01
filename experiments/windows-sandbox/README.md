@@ -145,7 +145,21 @@ Mapeamento dos erros do evento `error`:
 | 20 | EPIPE |
 | 21 | ECONNREFUSED |
 
-O diagnóstico continua investigativo: nenhum resultado diferente de uma evidência confirmada deve ser tratado automaticamente como bloqueio correto. Em particular, um filho encerrado com código inesperado precisa ter seu status nativo identificado antes de se tornar critério de aprovação.
+O launcher também consulta `QueryInformationJobObject(JobObjectBasicAccountingInformation)` enquanto o processo principal está ativo e registra:
+
+- `JOB_ACTIVE_PROCESSES_MAX`: maior quantidade de processos simultaneamente ativos observada no Job durante o teste.
+- `JOB_TOTAL_TERMINATED_PROCESSES`: maior contador de processos terminados pelo Job observado durante o teste.
+
+Interpretação inicial:
+- Filho permanece ativo por cinco segundos, pai termina com código 1 e contador de processos terminados não aumenta: investigar se o descendente escapou do Job.
+- Contador de processos terminados aumenta: compatível com aplicação do limite, mas correlacionar com a saída do filho e a contagem ativa.
+- Contagem ativa máxima maior que 1: revisar a configuração efetiva do limite e a associação dos processos.
+
+A amostragem é periódica e pode não capturar eventos muito breves; o contador cumulativo de processos terminados complementa a amostragem. A evidência deve ser correlacionada com o exit code do filho e não substitui a validação da configuração efetiva do Job.
+
+O resultado local `CHILD_EXIT_CODE=15` corresponde a `ENOENT` no mapeamento Node.js. Isso indica que o Node/libuv reportou caminho ou executável não encontrado; não equivale a uma recusa confirmada pelo limite de processos. A diferença entre instalações de Node no runner e na máquina local exige investigar ACLs e acessibilidade do executável antes de comparar os resultados.
+
+O diagnóstico continua investigativo: nenhum resultado diferente de uma evidência confirmada deve ser tratado automaticamente como bloqueio correto.
 
 ## Limitações conhecidas deste estágio
 
