@@ -28,7 +28,7 @@ internal static class Program
         string executable = args.Length > 0
             ? Path.GetFullPath(args[0])
             : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.System), "whoami.exe");
-        string arguments = args.Length > 1 ? string.Join(' ', args.Skip(1)) : "/all";
+        string arguments = args.Length > 1 ? string.Join(" ", args.Skip(1)) : "/all";
 
         if (!File.Exists(executable))
         {
@@ -55,6 +55,7 @@ internal static class Program
         IntPtr securityCapabilitiesPtr = IntPtr.Zero;
         IntPtr job = IntPtr.Zero;
         PROCESS_INFORMATION processInfo = default;
+        bool processFinished = false;
 
         try
         {
@@ -166,10 +167,13 @@ internal static class Program
             if (waitResult == WaitTimeout)
             {
                 NativeMethods.TerminateJobObject(job, 124);
+                NativeMethods.WaitForSingleObject(processInfo.Process, 5_000);
+                processFinished = true;
                 throw new TimeoutException("O processo excedeu 30 segundos e o Job Object foi encerrado.");
             }
             if (waitResult != WaitObject0)
                 throw new Win32Exception(Marshal.GetLastWin32Error());
+            processFinished = true;
 
             if (!NativeMethods.GetExitCodeProcess(processInfo.Process, out uint exitCode))
                 throw new Win32Exception(Marshal.GetLastWin32Error());
@@ -180,6 +184,11 @@ internal static class Program
         }
         finally
         {
+            if (processInfo.Process != IntPtr.Zero && !processFinished)
+            {
+                NativeMethods.TerminateProcess(processInfo.Process, 1);
+                NativeMethods.WaitForSingleObject(processInfo.Process, 5_000);
+            }
             if (processInfo.Thread != IntPtr.Zero)
                 NativeMethods.CloseHandle(processInfo.Thread);
             if (processInfo.Process != IntPtr.Zero)
@@ -330,6 +339,9 @@ internal static class NativeMethods
 
     [DllImport("kernel32.dll", SetLastError = true)]
     internal static extern bool TerminateJobObject(IntPtr job, uint exitCode);
+
+    [DllImport("kernel32.dll", SetLastError = true)]
+    internal static extern bool TerminateProcess(IntPtr process, uint exitCode);
 
     [DllImport("kernel32.dll", SetLastError = true)]
     internal static extern bool CloseHandle(IntPtr handle);
