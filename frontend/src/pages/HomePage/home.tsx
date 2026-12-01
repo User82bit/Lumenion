@@ -46,11 +46,19 @@ function configFromProject(project: ProjectTemplate): ProjectConfig {
   const scriptingMode = readValue('scriptingMode');
   const templateId = readValue('templateId');
   const validTemplateIds: ProjectTemplateId[] = ['2d-platformer', '2d-top-down', '2d-strategy', '3d-first-person', '3d-third-person', '3d-strategy', 'custom'];
+  const normalizedDimension = dimension === '2D' || dimension === '3D' ? dimension : defaults.dimension;
+  const requestedTemplate = validTemplateIds.includes(templateId as ProjectTemplateId)
+    ? templateId as ProjectTemplateId
+    : 'custom';
+  const normalizedTemplate: ProjectTemplateId = (
+    (requestedTemplate.startsWith('2d-') && normalizedDimension !== '2D')
+    || (requestedTemplate.startsWith('3d-') && normalizedDimension !== '3D')
+  ) ? 'custom' : requestedTemplate;
 
   return {
-    dimension: dimension === '2D' || dimension === '3D' ? dimension : defaults.dimension,
+    dimension: normalizedDimension,
     scriptingMode: scriptingMode === 'csharp' || scriptingMode === 'lumen' ? scriptingMode : defaults.scriptingMode,
-    templateId: validTemplateIds.includes(templateId as ProjectTemplateId) ? templateId as ProjectTemplateId : 'custom',
+    templateId: normalizedTemplate,
     resolutionWidth: Number.isFinite(resolutionWidth) ? resolutionWidth : defaults.resolutionWidth,
     resolutionHeight: Number.isFinite(resolutionHeight) ? resolutionHeight : defaults.resolutionHeight,
     vsync: readValue('vsync') === undefined ? defaults.vsync : readValue('vsync') === 'true',
