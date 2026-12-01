@@ -386,3 +386,18 @@ Este arquivo acompanha o processo completo. Atualizar os estados durante cada et
 - Nenhuma flag, limite, ACL, capability ou permissão foi alterada.
 - Nenhuma integração ao aplicativo principal foi realizada.
 - Próxima validação: CI Windows e execução manual do teste de descendente. Correlacionar `JOB_DESCENDANT_PID_OBSERVED`, `JOB_PROCESS_IDS_SEEN`, `JOB_ACTIVE_PROCESSES_MAX` e `JOB_TOTAL_TERMINATED_PROCESSES`.
+
+
+### 2026-12-01 — Resultado da validação de associação de descendentes ao Job Object
+
+**Status:** Revisão — PR #35 integrada; evidências manual e CI confirmam associação do descendente, mas também demonstram que o limite ativo 1 não está impedindo sua execução.
+
+- PR #35 foi integrada à `homologa` (merge commit `6d236ba7475ddb8dad68fe765d488ab071379825`).
+- Na execução manual do usuário, `JOB_DESCENDANT_PID_OBSERVED=true`, com dois PIDs distintos em `JOB_PROCESS_IDS_SEEN`; portanto, o processo descendente foi observado na lista de membros do Job enquanto o processo principal ainda estava ativo.
+- A execução manual registrou `JOB_ACTIVE_PROCESS_LIMIT_EFFECTIVE=1`, flags `0x00002008`, `JOB_ACTIVE_PROCESSES_MAX=2` e `JOB_PROCESS_IDS_MAX_COUNT=2`. O limite configurado e lido de volta não impediu que dois processos fossem observados simultaneamente.
+- O teste manual terminou com `CHILD_EXIT_CODE=0` e `JOB_TOTAL_TERMINATED_PROCESSES=0`; o descendente completou normalmente e não houve término por violação contabilizado.
+- O CI Windows da PR #35 reproduziu a observação de dois PIDs e `JOB_DESCENDANT_PID_OBSERVED=true`; a execução terminou com `CHILD_EXIT_CODE=1` no processo Node principal. O script não expõe o código/sinal de saída do descendente, portanto esse resultado não permite afirmar como o filho terminou.
+- Em uma execução anterior do mesmo job de CI, o máximo observado foi 1 e nenhum PID descendente foi visto; nas execuções seguintes, inclusive a etapa final de descendente, foram observados dois PIDs. O resultado precisa ser correlacionado com o ciclo de vida e o método de criação do processo.
+- A evidência agora confirma associação efetiva do descendente ao Job Object, mas não confirma enforcement do limite ativo 1. Não alterar permissões, ACLs, capabilities ou flags até isolar a causa.
+- Próxima etapa: criar um teste nativo controlado que tente associar explicitamente um segundo processo suspenso ao Job após o processo principal já ocupar o único slot. Registrar retorno e erro Win32 de `AssignProcessToJobObject`, consultar a lista de PIDs antes/depois e comparar com a criação automática de descendentes via Node/libuv. Isso separa a aplicação do limite na associação explícita da herança automática no processo filho.
+- Nenhuma integração ao aplicativo principal foi realizada.
