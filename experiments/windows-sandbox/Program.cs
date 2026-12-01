@@ -26,10 +26,20 @@ internal static class Program
             return 2;
         }
 
-        string executable = args.Length > 0
-            ? Path.GetFullPath(args[0])
+        bool filesystemAllowlistTest = args.Length > 0 && args[0] == "--filesystem-allowlist";
+        int argumentOffset = filesystemAllowlistTest ? 1 : 0;
+        if (filesystemAllowlistTest && args.Length < 3)
+        {
+            Console.Error.WriteLine("Uso: --filesystem-allowlist <executável> <argumentos...>");
+            return 2;
+        }
+
+        string executable = args.Length > argumentOffset
+            ? Path.GetFullPath(args[argumentOffset])
             : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.System), "whoami.exe");
-        string arguments = args.Length > 1 ? string.Join(" ", args.Skip(1).Select(QuoteWindowsArgument)) : string.Empty;
+        string arguments = args.Length > argumentOffset + 1
+            ? string.Join(" ", args.Skip(argumentOffset + 1).Select(QuoteWindowsArgument))
+            : string.Empty;
 
         if (!File.Exists(executable))
         {
@@ -39,7 +49,7 @@ internal static class Program
 
         try
         {
-            RunInAppContainer(executable, arguments);
+            RunInAppContainer(executable, arguments, filesystemAllowlistTest);
             return 0;
         }
         catch (Exception exception)
@@ -85,9 +95,10 @@ internal static class Program
         return result.ToString();
     }
 
-    private static void RunInAppContainer(string executable, string arguments)
+    private static void RunInAppContainer(string executable, string arguments, bool filesystemAllowlistTest)
     {
         IntPtr appContainerSid = IntPtr.Zero;
+        SandboxTestDirectory? testDirectory = null;
         IntPtr attributeList = IntPtr.Zero;
         IntPtr securityCapabilitiesPtr = IntPtr.Zero;
         IntPtr job = IntPtr.Zero;
@@ -109,6 +120,13 @@ internal static class Program
             }
             else
                 Marshal.ThrowExceptionForHR(hr);
+
+            if (filesystemAllowlistTest)
+            {
+                CurrentStage = "CreateFilesystemAllowlist";
+                testDirectory = SandboxTestDirectory.Create(appContainerSid);
+                arguments = $"{arguments} {QuoteWindowsArgument(testDirectory.AllowedDirectory)}";
+            }
 
             SECURITY_CAPABILITIES securityCapabilities = new()
             {
@@ -258,8 +276,15 @@ internal static class Program
                 NativeMethods.DeleteProcThreadAttributeList(attributeList);
             if (securityCapabilitiesPtr != IntPtr.Zero)
                 Marshal.FreeHGlobal(securityCapabilitiesPtr);
-            if (appContainerSid != IntPtr.Zero)
-                NativeMethods.FreeSid(appContainerSid);
+            try
+            {
+                testDirectory?.Dispose();
+            }
+            finally
+            {
+                if (appContainerSid != IntPtr.Zero)
+                    NativeMethods.FreeSid(appContainerSid);
+            }
         }
     }
 }
