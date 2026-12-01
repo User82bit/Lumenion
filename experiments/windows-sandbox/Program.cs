@@ -29,7 +29,7 @@ internal static class Program
         string executable = args.Length > 0
             ? Path.GetFullPath(args[0])
             : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.System), "whoami.exe");
-        string arguments = args.Length > 1 ? string.Join(" ", args.Skip(1)) : "/all";
+        string arguments = args.Length > 1 ? string.Join(" ", args.Skip(1)) : string.Empty;
 
         if (!File.Exists(executable))
         {
