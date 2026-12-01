@@ -210,7 +210,7 @@ Atualizar este registro em cada etapa. Quando a documentação desta branch for 
 
 **Status:** Em desenvolvimento  
 **Branch:** `feature/project-creation-menu`  
-**PR:** será registrado após revisão estática.
+**PR:** [#8 — feat: improve project creation menu and templates](https://github.com/User82bit/Lumenion/pull/8), aberto para `homologa`.
 
 #### Correções do fluxo existente
 
@@ -239,4 +239,4 @@ Os templates configuram somente os campos que a engine já expõe no modelo atua
 
 | Data | Branch/PR | Alterações | Testes/evidências | Status |
 |---|---|---|---|---|
-| 2026-12-01 | `feature/project-creation-menu` | Reformulação do menu, validação de campos, presets 2D/3D e modos Simples/Avançado | Revisão estática; build/lint e teste manual pendentes | Revisão |
+| 2026-12-01 | `feature/project-creation-menu` / [PR #8](https://github.com/User82bit/Lumenion/pull/8) | Reformulação do menu, validação de campos, presets 2D/3D e modos Simples/Avançado | PR aberto; nenhum workflow/status check reportado; build/lint e teste manual pendentes | Revisão |
