@@ -124,7 +124,7 @@ export default function CreateWindow(props: Props) {
                 className={config.dimension === '2D' ? 'selected' : ''}
                 disabled={isEditing}
                 title={isEditing ? 'A dimensão é definida na criação e não pode ser alterada.' : undefined}
-                onClick={() => applyTemplate('custom')}
+                onClick={() => applyTemplate(config.dimension === '2D' ? 'custom' : '2d-platformer')}
               >
                 <img src="/assets/pngs/2d.png" width={80} alt="Projeto 2D" />
                 <span>2D</span>
