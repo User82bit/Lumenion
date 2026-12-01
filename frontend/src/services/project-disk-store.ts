@@ -1,5 +1,15 @@
 import { validateProjectManifest, type ProjectManifest } from './project-manifest';
 
+export interface ProjectDirectoryEntry {
+    name: string;
+    folderPath: string;
+    scriptingMode: 'csharp' | 'lumen';
+}
+
+export interface ProjectDiscoveryBridge extends ProjectManifestBridge {
+    ListarProjetosNoDisco(): Promise<ProjectDirectoryEntry[]>;
+}
+
 export interface ProjectManifestBridge {
     SalvarManifestoProjeto(folderPath: string, manifestJson: string): Promise<string>;
     LerManifestoProjeto(folderPath: string): Promise<string | null>;
