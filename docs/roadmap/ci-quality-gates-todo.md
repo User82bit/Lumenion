@@ -1,8 +1,9 @@
 # TODO — CI de backend e frontend
 
 **Branch:** `ci/backend-frontend-quality-gates`  
+**PR:** [#10 — ci: add independent backend and frontend quality gates](https://github.com/User82bit/Lumenion/pull/10)  
 **PR de destino:** `homologa`  
-**Estado geral:** Em desenvolvimento  
+**Estado geral:** Revisão  
 **Escopo:** CI do backend C#/.NET MAUI e frontend React + TypeScript/TSX.
 
 ## Legenda
@@ -20,8 +21,8 @@
 | Criar workflow de backend | Concluída | Workflow separado em `.github/workflows/backend-dotnet.yml` |
 | Configurar Java e Android SDK | Concluída | Ambiente de build Android configurado no runner |
 | Instalar workload MAUI Android | Concluída | Workload instalado antes do restore |
-| Restaurar dependências | Concluída | `dotnet restore` executado no alvo Android |
-| Compilar em Release | Concluída | `dotnet build` com `--no-restore` |
+| Restaurar dependências | Concluída | Etapa de restore configurada para o alvo Android |
+| Compilar em Release | Concluída | Etapa de build configurada com `--no-restore` |
 | Executar workflow no GitHub Actions | Não iniciada | Execução real concluída sem erros |
 
 ## 2. Frontend TypeScript / TSX
@@ -31,10 +32,10 @@
 | Auditar scripts e lockfile | Concluída | Confirmados `npm ci`, `lint` e `build` |
 | Criar workflow de frontend | Concluída | Workflow separado em `.github/workflows/frontend-typescript.yml` |
 | Configurar Node.js e cache npm | Concluída | Node 22 e cache baseado no package-lock |
-| Instalar dependências | Concluída | `npm ci` |
-| Executar lint | Concluída | `npm run lint` |
-| Verificar projetos TypeScript | Concluída | `npx tsc -b --pretty false` |
-| Gerar build de produção | Concluída | `npm run build` |
+| Instalar dependências | Concluída | Etapa `npm ci` configurada |
+| Executar lint | Concluída | Etapa `npm run lint` configurada |
+| Verificar projetos TypeScript | Concluída | Etapa `npx tsc -b --pretty false` configurada |
+| Gerar build de produção | Concluída | Etapa `npm run build` configurada |
 | Executar workflow no GitHub Actions | Não iniciada | Execução real concluída sem erros |
 
 ## 3. Integração e homologação
@@ -46,7 +47,7 @@
 | Documentar comandos e escopo | Concluída | Este TODO e documentação de CI atualizados |
 | Verificar execução dos workflows no GitHub | Não iniciada | Ambos os checks verdes em execução real |
 | Revisar eventuais falhas preexistentes | Não iniciada | Falhas corrigidas ou registradas sem mascarar erros |
-| Abrir PR para homologa | Não iniciada | PR criado com descrição e critérios de validação |
+| Abrir PR para homologa | Concluída | PR #10 aberto |
 | Revisar e homologar | Revisão | Revisão técnica e aprovação antes do merge |
 
 ## 4. Decisões técnicas
@@ -56,9 +57,10 @@
 - O backend usa Linux para compilar o alvo `net10.0-android`, instalando Java 17, Android SDK e workload `maui-android`. Os alvos iOS, Mac Catalyst e Windows não são compilados neste runner Linux.
 - O frontend usa Node.js 22, instalação reproduzível via lockfile, Oxlint, TypeScript build mode e Vite.
 - O workflow não usa `continue-on-error`: falhas de lint, tipos ou compilação reprovam o job.
+- A configuração dos comandos está implementada, mas nenhum resultado de execução é considerado aprovado até os workflows rodarem no GitHub Actions.
 
 ## 5. Registro de execução
 
 | Data | Branch/PR | Alterações | Testes/evidências | Status |
 |---|---|---|---|---|
-| 2026-12-01 | `ci/backend-frontend-quality-gates` / PR pendente | Workflows independentes de backend e frontend; documentação inicial | Revisão estática das configurações; execução real pendente | Em desenvolvimento |
+| 2026-12-01 | `ci/backend-frontend-quality-gates` / [PR #10](https://github.com/User82bit/Lumenion/pull/10) | Workflows independentes de backend e frontend; documentação e índice atualizados | Revisão estática das configurações; execução real pendente | Revisão |
