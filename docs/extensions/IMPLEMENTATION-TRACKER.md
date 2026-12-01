@@ -1,7 +1,7 @@
 # Acompanhamento — Sistema de Extensões
 
 **Status geral:** Em desenvolvimento  
-**Branch de documentação:** `docs/extensions-ipc-contract`  
+**Branch de documentação:** `docs/extensions-ipc-reliability`  
 **Branch de homologação:** `homologa`
 
 Este arquivo acompanha o processo completo. Atualizar os estados durante cada etapa; não marcar uma etapa como concluída sem evidência.
@@ -34,6 +34,10 @@ Este arquivo acompanha o processo completo. Atualizar os estados durante cada et
 | Definição do modelo de autenticação IPC | Concluído | Opção A aprovada: ACL do Windows + verificação do PID do processo supervisionado + handshake criptográfico com nonce de uso único. |
 | Especificação técnica da autenticação IPC | Não iniciado | Definir algoritmos/parâmetros, gestão de credenciais, formato do handshake, ACLs, vínculo PID/instância, anti-hijacking, expiração e reconexão. |
 | Especificação do envelope e negociação de contrato IPC | Não iniciado | Definir schema definitivo dos metadados, negociação de versões, incompatibilidades, erros, notificações, correlação e limites de mensagens. |
+| Especificação de enquadramento e limites de mensagens IPC | Concluído | Frame com prefixo de 4 bytes big-endian, payload JSON UTF-8, teto inicial de 1 MiB e validação antes de alocação. |
+| Especificação de timeouts e cancelamento IPC | Concluído | Deadline inicial de 30 s para chamadas comuns, cancelamento cooperativo por notificação e operações longas assíncronas. |
+| Especificação de filas, concorrência e backpressure IPC | Concluído | Filas limitadas, limites iniciais por extensão e globais, backpressure e isolamento entre canais. |
+| Especificação de reconexão e recuperação de runtimes | Concluído | Nova autenticação/negociação por sessão, sem replay automático não idempotente, reinício isolado e circuit breaker. |
 | Definição dos limites de recursos | Concluído | Limites globais e individuais configuráveis. |
 | Definição de compatibilidade | Concluído | Resolver adaptativo com aliases oficiais e desativação localizada de operações incompatíveis. |
 | Definição da entrega gradual da API | Concluído | Três fases de módulos registradas na especificação. |
@@ -109,4 +113,19 @@ Este arquivo acompanha o processo completo. Atualizar os estados durante cada et
 - Integrada à arquitetura geral a proposta de personalização visual por extensões do PR #14, vinculando-a ao módulo ui e mantendo a contribuição declarativa, validada e sujeita à escolha do usuário.
 - Esclarecido que personalização visual não significa acesso para reescrever o núcleo ou alterar livremente a lógica interna da engine.
 - PR #14 (docs/design-system-extension-theming) verificado como merged em homologa; seu conteúdo continua sendo uma proposta/documentação, sem implementação de temas ou runtime.
+- Nenhuma alteração em código de produto foi realizada nesta etapa.
+
+
+### 2026-12-01 — Robustez, limites e recuperação do IPC
+
+**Status:** Concluído — padrões arquiteturais iniciais registrados; calibração e validação prática pendentes.
+
+- Definido enquadramento de mensagens em Named Pipes byte mode com prefixo de 4 bytes big-endian e payload JSON UTF-8.
+- Definido limite inicial de 1 MiB por frame, com validação do tamanho antes de alocação e limites menores por método quando necessário.
+- Definidos deadlines por chamada, timeout padrão inicial de 30 segundos para operações comuns e cancelamento cooperativo via notificação lumenion.cancelRequest.
+- Definido uso de operações assíncronas para trabalhos longos, evitando chamadas IPC abertas indefinidamente.
+- Definidas filas limitadas, concorrência inicial de 64 chamadas simultâneas, fila de 256 mensagens e orçamento de 4 MiB por extensão, sujeitos a testes e ajuste.
+- Definido backpressure com rejeição controlada ao exceder quotas, evitando crescimento ilimitado de memória.
+- Definida reconexão como nova sessão completa, exigindo ACL, validação do processo, handshake e negociação de contrato.
+- Definida política inicial de recuperação com backoff exponencial e jitter, limite de tentativas e circuit breaker; operações não idempotentes não serão retransmitidas automaticamente.
 - Nenhuma alteração em código de produto foi realizada nesta etapa.
