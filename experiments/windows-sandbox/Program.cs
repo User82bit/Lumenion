@@ -16,6 +16,7 @@ internal static class Program
     private const uint WaitObject0 = 0;
     private const uint WaitTimeout = 258;
     private const int JobObjectBasicAccountingInformation = 1;
+    private const int JobObjectBasicProcessIdList = 3;
     private const int JobObjectExtendedLimitInformation = 9;
     private const int ErrorAlreadyExistsHResult = unchecked((int)0x800700B7);
     private static string CurrentStage = "startup";
@@ -79,6 +80,56 @@ internal static class Program
         {
             Marshal.FreeHGlobal(buffer);
         }
+    }
+
+    private static ulong[] QueryJobProcessIds(IntPtr job)
+    {
+        const int headerSize = sizeof(uint) * 2;
+        int capacity = 16;
+
+        for (int attempt = 0; attempt < 8; attempt++)
+        {
+            int size = checked(headerSize + capacity * IntPtr.Size);
+            IntPtr buffer = Marshal.AllocHGlobal(size);
+            try
+            {
+                CurrentStage = "QueryInformationJobObject(BasicProcessIdList)";
+                if (!NativeMethods.QueryInformationJobObject(job, JobObjectBasicProcessIdList, buffer, (uint)size, IntPtr.Zero))
+                {
+                    int error = Marshal.GetLastWin32Error();
+                    if (error == 122)
+                    {
+                        capacity = checked(capacity * 2);
+                        continue;
+                    }
+                    throw new Win32Exception(error);
+                }
+
+                uint assignedCount = unchecked((uint)Marshal.ReadInt32(buffer, 0));
+                uint returnedCount = unchecked((uint)Marshal.ReadInt32(buffer, sizeof(uint)));
+                if (returnedCount > capacity)
+                    throw new InvalidOperationException("O Job Object retornou mais PIDs do que a capacidade do buffer.");
+                if (assignedCount > returnedCount)
+                {
+                    capacity = checked(Math.Max(capacity * 2, (int)assignedCount));
+                    continue;
+                }
+
+                var processIds = new ulong[returnedCount];
+                for (int index = 0; index < processIds.Length; index++)
+                {
+                    IntPtr processIdPointer = Marshal.ReadIntPtr(buffer, headerSize + index * IntPtr.Size);
+                    processIds[index] = unchecked((ulong)processIdPointer.ToInt64());
+                }
+                return processIds;
+            }
+            finally
+            {
+                Marshal.FreeHGlobal(buffer);
+            }
+        }
+
+        throw new InvalidOperationException("Não foi possível obter uma lista estável de PIDs do Job Object após ampliar o buffer.");
     }
 
     private static JOBOBJECT_EXTENDED_LIMIT_INFORMATION QueryJobLimits(IntPtr job)
@@ -294,15 +345,22 @@ internal static class Program
             uint maxTotalProcesses = assignedAccounting.TotalProcesses;
             uint maxTerminatedProcesses = assignedAccounting.TotalTerminatedProcesses;
             int elapsedMilliseconds = 0;
+            var observedProcessIds = new HashSet<ulong> { processInfo.ProcessId };
+            int maxProcessIdCount = 1;
             while (true)
             {
-                uint waitResult = NativeMethods.WaitForSingleObject(processInfo.Process, 100);
+                uint waitResult = NativeMethods.WaitForSingleObject(processInfo.Process, 50);
 
                 CurrentStage = "QueryInformationJobObject";
                 JOBOBJECT_BASIC_ACCOUNTING_INFORMATION accounting = QueryJobAccounting(job);
                 maxActiveProcesses = Math.Max(maxActiveProcesses, accounting.ActiveProcesses);
                 maxTotalProcesses = Math.Max(maxTotalProcesses, accounting.TotalProcesses);
                 maxTerminatedProcesses = Math.Max(maxTerminatedProcesses, accounting.TotalTerminatedProcesses);
+
+                ulong[] currentProcessIds = QueryJobProcessIds(job);
+                maxProcessIdCount = Math.Max(maxProcessIdCount, currentProcessIds.Length);
+                foreach (ulong processId in currentProcessIds)
+                    observedProcessIds.Add(processId);
 
                 if (waitResult == WaitObject0)
                 {
@@ -332,6 +390,12 @@ internal static class Program
             Console.WriteLine($"JOB_TOTAL_PROCESSES_FINAL={finalAccounting.TotalProcesses}");
             Console.WriteLine($"JOB_ACTIVE_PROCESSES_FINAL={finalAccounting.ActiveProcesses}");
             Console.WriteLine($"JOB_TOTAL_TERMINATED_PROCESSES={maxTerminatedProcesses}");
+            ulong[] finalProcessIds = QueryJobProcessIds(job);
+            Console.WriteLine($"JOB_PROCESS_IDS_MAX_COUNT={maxProcessIdCount}");
+            Console.WriteLine($"JOB_PROCESS_IDS_SEEN={string.Join(",", observedProcessIds.OrderBy(processId => processId))}");
+            Console.WriteLine($"JOB_DESCENDANT_PID_OBSERVED={observedProcessIds.Any(processId => processId != processInfo.ProcessId).ToString().ToLowerInvariant()}");
+            Console.WriteLine($"JOB_PROCESS_IDS_FINAL_COUNT={finalProcessIds.Length}");
+            Console.WriteLine($"JOB_PROCESS_IDS_FINAL={string.Join(",", finalProcessIds)}");
 
             CurrentStage = "GetExitCodeProcess";
             if (!NativeMethods.GetExitCodeProcess(processInfo.Process, out uint exitCode))
