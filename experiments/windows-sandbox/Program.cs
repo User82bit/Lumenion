@@ -85,11 +85,16 @@ internal static class Program
             securityCapabilitiesPtr = Marshal.AllocHGlobal(Marshal.SizeOf<SECURITY_CAPABILITIES>());
             Marshal.StructureToPtr(securityCapabilities, securityCapabilitiesPtr, false);
 
+            nuint attributeListSize = 0;
             CurrentStage = "InitializeProcThreadAttributeList-size-probe";
-            _ = NativeMethods.InitializeProcThreadAttributeList(IntPtr.Zero, 1, 0, out nuint attributeListSize);
+            bool probeSucceeded = NativeMethods.InitializeProcThreadAttributeList(IntPtr.Zero, 1, 0, ref attributeListSize);
+            int probeError = Marshal.GetLastWin32Error();
+            if (probeSucceeded || probeError != 122 || attributeListSize == 0)
+                throw new InvalidOperationException($"A consulta de tamanho do attribute list retornou resultado inesperado (success={probeSucceeded}, error={probeError}, size={attributeListSize}).");
+
             attributeList = Marshal.AllocHGlobal(checked((int)attributeListSize));
             CurrentStage = "InitializeProcThreadAttributeList-initialize";
-            if (!NativeMethods.InitializeProcThreadAttributeList(attributeList, 1, 0, out _))
+            if (!NativeMethods.InitializeProcThreadAttributeList(attributeList, 1, 0, ref attributeListSize))
                 throw new Win32Exception(Marshal.GetLastWin32Error());
 
             CurrentStage = "UpdateProcThreadAttribute";
@@ -367,7 +372,7 @@ internal static class NativeMethods
 
     [DllImport("kernel32.dll", SetLastError = true)]
     internal static extern bool InitializeProcThreadAttributeList(
-        IntPtr attributeList, int attributeCount, int flags, out nuint size);
+        IntPtr attributeList, int attributeCount, int flags, ref nuint size);
 
     [DllImport("kernel32.dll", SetLastError = true)]
     internal static extern bool UpdateProcThreadAttribute(
