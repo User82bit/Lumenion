@@ -29,7 +29,7 @@ internal static class Program
         string executable = args.Length > 0
             ? Path.GetFullPath(args[0])
             : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.System), "whoami.exe");
-        string arguments = args.Length > 1 ? string.Join(" ", args.Skip(1)) : string.Empty;
+        string arguments = args.Length > 1 ? string.Join(" ", args.Skip(1).Select(QuoteWindowsArgument)) : string.Empty;
 
         if (!File.Exists(executable))
         {
@@ -48,6 +48,41 @@ internal static class Program
             Console.Error.WriteLine($"POC_FAILED at [{CurrentStage}]: {exception.GetType().Name}{nativeCode}: {exception.Message}");
             return 1;
         }
+    }
+
+    private static string QuoteWindowsArgument(string argument)
+    {
+        if (argument.Length > 0 && !argument.Any(char.IsWhiteSpace) && !argument.Contains('"'))
+            return argument;
+
+        var result = new StringBuilder(argument.Length + 2);
+        result.Append('"');
+        int backslashes = 0;
+
+        foreach (char character in argument)
+        {
+            if (character == '\\')
+            {
+                backslashes++;
+                continue;
+            }
+
+            if (character == '"')
+            {
+                result.Append('\\', backslashes * 2 + 1);
+                result.Append('"');
+                backslashes = 0;
+                continue;
+            }
+
+            result.Append('\\', backslashes);
+            result.Append(character);
+            backslashes = 0;
+        }
+
+        result.Append('\\', backslashes * 2);
+        result.Append('"');
+        return result.ToString();
     }
 
     private static void RunInAppContainer(string executable, string arguments)
@@ -138,7 +173,7 @@ internal static class Program
                 AttributeList = attributeList
             };
 
-            string commandLine = $"\"{executable}\" {arguments}".Trim();
+            string commandLine = $"{QuoteWindowsArgument(executable)} {arguments}".Trim();
             string? workingDirectory = Path.GetDirectoryName(executable);
 
             CurrentStage = "CreateProcessW";
