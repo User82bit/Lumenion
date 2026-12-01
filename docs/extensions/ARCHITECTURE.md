@@ -188,7 +188,6 @@ Exemplo ilustrativo de chamada com metadados do Lumenion:
   },
   "meta": {
     "lumenionContract": "1.0",
-    "extensionId": "com.example.extension",
     "requestId": "request-001"
   }
 }
