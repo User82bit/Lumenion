@@ -53,7 +53,7 @@ function configFromProject(project: ProjectTemplate): ProjectConfig {
     templateId: validTemplateIds.includes(templateId as ProjectTemplateId) ? templateId as ProjectTemplateId : 'custom',
     resolutionWidth: Number.isFinite(resolutionWidth) ? resolutionWidth : defaults.resolutionWidth,
     resolutionHeight: Number.isFinite(resolutionHeight) ? resolutionHeight : defaults.resolutionHeight,
-    vsync: readValue('vsync') === 'true',
+    vsync: readValue('vsync') === undefined ? defaults.vsync : readValue('vsync') === 'true',
     gravity: Number(readValue('gravity') ?? defaults.gravity),
     debugMode: readValue('debugMode') === 'true',
   };
