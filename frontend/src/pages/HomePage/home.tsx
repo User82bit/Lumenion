@@ -18,6 +18,7 @@ import MainContent from './sub-components/MainContent/MainContent';
 import CreateWindow from './sub-components/CreateWindows/CreateWindow';
 import { saveProjectContext } from '../../services/project-core';
 import { persistProjectManifest } from '../../services/project-disk-store';
+import { applyProjectTemplate, type ProjectTemplateId } from '../../services/project-templates';
 
 type ActiveGroup = 'files' | 'extension' | null;
 
@@ -43,14 +44,28 @@ function configFromProject(project: ProjectTemplate): ProjectConfig {
 
   const dimension = readValue('dimension');
   const scriptingMode = readValue('scriptingMode');
+  const templateId = readValue('templateId');
+  const validTemplateIds: ProjectTemplateId[] = ['2d-platformer', '2d-top-down', '2d-strategy', '3d-first-person', '3d-third-person', '3d-strategy', 'custom'];
+  const normalizedDimension = dimension === '2D' || dimension === '3D' ? dimension : defaults.dimension;
+  const requestedTemplate = validTemplateIds.includes(templateId as ProjectTemplateId)
+    ? templateId as ProjectTemplateId
+    : 'custom';
+  const normalizedTemplate: ProjectTemplateId = (
+    (requestedTemplate.startsWith('2d-') && normalizedDimension !== '2D')
+    || (requestedTemplate.startsWith('3d-') && normalizedDimension !== '3D')
+  ) ? 'custom' : requestedTemplate;
 
   return {
-    dimension: dimension === '2D' || dimension === '3D' ? dimension : defaults.dimension,
+    dimension: normalizedDimension,
     scriptingMode: scriptingMode === 'csharp' || scriptingMode === 'lumen' ? scriptingMode : defaults.scriptingMode,
+    templateId: normalizedTemplate,
     resolutionWidth: Number.isFinite(resolutionWidth) ? resolutionWidth : defaults.resolutionWidth,
     resolutionHeight: Number.isFinite(resolutionHeight) ? resolutionHeight : defaults.resolutionHeight,
-    vsync: readValue('vsync') === 'true',
-    gravity: Number(readValue('gravity') ?? defaults.gravity),
+    vsync: readValue('vsync') === undefined ? defaults.vsync : readValue('vsync') === 'true',
+    gravity: (() => {
+      const parsed = Number(readValue('gravity') ?? defaults.gravity);
+      return Number.isFinite(parsed) && parsed >= 0 && parsed <= 100 ? parsed : defaults.gravity;
+    })(),
     debugMode: readValue('debugMode') === 'true',
   };
 }
@@ -112,7 +127,7 @@ export default function HomePage() {
     setSelectedImage(project.image === 'assets/pngs/image-static.png' ? null : project.image);
     setInputGameName(project.gameName);
     setInputInfo(project.gameInfo);
-    setConfig(project.config);
+    setConfig({ ...project.config, templateId: project.config.templateId ?? (project.manifest.structure.templateId as ProjectTemplateId) ?? 'custom' });
     setGetWindow(true);
   };
 
@@ -214,6 +229,7 @@ export default function HomePage() {
               `debugMode=${config.debugMode}`,
               `dimension=${config.dimension}`,
               `scriptingMode=${config.scriptingMode}`,
+              `templateId=${config.templateId ?? project.manifest.structure.templateId}`,
             ],
           }
         ],
@@ -270,9 +286,24 @@ export default function HomePage() {
     setConfig((current) => ({ ...current, [key]: value }));
   };
 
+  const handleApplyTemplate = (templateId: ProjectTemplateId) => {
+    setConfig((current) => applyProjectTemplate(current, templateId));
+  };
+
   const handleSaveProject = async () => {
     if (!InputGameName.trim()) {
       alert("Por favor, digite o nome do projeto!");
+      return;
+    }
+
+    if (!Number.isInteger(config.resolutionWidth) || config.resolutionWidth < 320 || config.resolutionWidth > 7680
+      || !Number.isInteger(config.resolutionHeight) || config.resolutionHeight < 200 || config.resolutionHeight > 4320) {
+      alert('A resolução deve estar entre 320×200 e 7680×4320 pixels, usando números inteiros.');
+      return;
+    }
+
+    if (!Number.isFinite(config.gravity) || config.gravity < 0 || config.gravity > 100) {
+      alert('A gravidade deve ser um número entre 0 e 100.');
       return;
     }
 
@@ -383,6 +414,7 @@ export default function HomePage() {
             toggleWindow={toggleWindow}
             handleImageChange={handleImageChange}
             updateConfig={updateConfig}
+            applyTemplate={handleApplyTemplate}
             handleSaveProject={handleSaveProject}
             setInputGameName={setInputGameName}
             setInputInfo={setInputInfo}

@@ -58,13 +58,13 @@
 
 | Etapa | Status | Critério de conclusão |
 |---|---|---|
-| Expandir criação com categorias completas aprovadas | Não iniciada | Campos definidos no contrato podem ser configurados |
-| Implementar modo simplificado | Não iniciada | Exibe opções essenciais sem duplicar modelo |
-| Implementar modo avançado | Não iniciada | Expõe parâmetros avançados suportados |
-| Implementar seleção de templates | Não iniciada | Template preenche presets coerentes com dimensão |
+| Expandir criação com categorias completas aprovadas | Em desenvolvimento | Campos definidos no contrato podem ser configurados |
+| Implementar modo simplificado | Em desenvolvimento | Exibe opções essenciais sem duplicar modelo |
+| Implementar modo avançado | Em desenvolvimento | Expõe parâmetros avançados suportados |
+| Implementar seleção de templates | Em desenvolvimento | Template preenche presets coerentes com dimensão |
 | Tornar dimensão fixa após criação | Em desenvolvimento | Campo exibido como somente leitura em edição |
 | Fazer Settings Editor consumir Project Core | Em desenvolvimento | Não mantém cópia independente da configuração |
-| Implementar validação e feedback de campos | Não iniciada | Erros e limites comunicados na interface |
+| Implementar validação e feedback de campos | Em desenvolvimento | Erros e limites comunicados na interface |
 | Testar criação, edição e reabertura | Não iniciada | Dados persistem e reabrem corretamente |
 
 ## 5. Integração do Game Editor
@@ -168,7 +168,7 @@ Atualizar este registro em cada etapa. Quando a documentação desta branch for 
 
 **Status:** Em desenvolvimento  
 **Branch:** `feature/project-manifest-disk-persistence`  
-**PR:** [#7 — feat: persist project manifest on disk](https://github.com/User82bit/Lumenion/pull/7), aberto para `homologa`.
+**PR:** [#7 — feat: persist project manifest on disk](https://github.com/User82bit/Lumenion/pull/7), integrado em `homologa` em 2026-12-01.
 
 #### Auditoria da bridge C#/MAUI
 
@@ -203,4 +203,40 @@ Atualizar este registro em cada etapa. Quando a documentação desta branch for 
 
 | Data | Branch/PR | Alterações | Testes/evidências | Status |
 |---|---|---|---|---|
-| 2026-12-01 | `feature/project-manifest-disk-persistence` / [PR #7](https://github.com/User82bit/Lumenion/pull/7) | Auditoria da bridge e primeira gravação/leitura física de `project.manifest` no Windows; integração com criação, edição e importação | PR aberto; sem execuções de workflow/status check reportadas; build e testes pendentes | Revisão |
+| 2026-12-01 | `feature/project-manifest-disk-persistence` / [PR #7](https://github.com/User82bit/Lumenion/pull/7) | Auditoria da bridge e primeira gravação/leitura física de `project.manifest` no Windows; integração com criação, edição e importação | PR integrado em `homologa`; build e testes ainda pendentes | Concluída |
+
+
+### Revisão do menu de criação — `feature/project-creation-menu`
+
+**Status:** Em desenvolvimento  
+**Branch:** `feature/project-creation-menu`  
+**PR:** [#8 — feat: improve project creation menu and templates](https://github.com/User82bit/Lumenion/pull/8), aberto para `homologa`.
+
+#### Correções do fluxo existente
+
+- [x] Corrigir a detecção do modo de edição para comparar explicitamente com `null`, evitando tratar ID `0` como criação.
+- [x] Corrigir o padrão de VSync na importação de projetos antigos: ausência do campo preserva o default, em vez de desligar a opção.
+- [x] Validar largura/altura como inteiros e dentro dos limites de 320×200 a 7680×4320.
+- [x] Validar gravidade entre 0 e 100 e normalizar valores antigos inválidos.
+- [x] Corrigir a seleção de dimensão para que os atalhos 2D/3D realmente troquem a dimensão somente durante a criação.
+- [x] Preservar o identificador do template no `ProjectConfig`, no manifesto e na exportação/importação textual atual.
+
+#### Novas opções e organização
+
+- [x] Criar presets: Plataforma 2D, Visão superior 2D, Estratégia 2D, Primeira pessoa 3D, Terceira pessoa 3D, Estratégia 3D e Personalizado.
+- [x] Aplicar dimensão, resolução, VSync e gravidade coerentes ao selecionar um template.
+- [x] Adicionar presets de resolução HD, HD+, Full HD, QHD e 4K, além de resolução personalizada.
+- [x] Separar opções em Projeto, Programação, Display, Física e Diagnóstico.
+- [x] Adicionar modos Simples e Avançado; Física e Diagnóstico aparecem no modo avançado.
+- [x] Reorganizar o formulário para telas menores.
+- [ ] Revisar acessibilidade, foco e mensagens de validação visual.
+- [ ] Executar TypeScript build, lint e validação manual no desktop/mobile.
+- [ ] Confirmar que todos os templates abrem no Game Editor sem presumir recursos de engine ainda não implementados.
+
+#### Limites explícitos
+
+Os templates configuram somente os campos que a engine já expõe no modelo atual: dimensão, resolução, VSync e gravidade. Os nomes dos templates descrevem presets de partida; eles não criam automaticamente controlador de personagem, câmera, cenas, sistemas de combate ou mecânicas de jogo. Essas capacidades dependem de implementação futura no Game Editor/engine.
+
+| Data | Branch/PR | Alterações | Testes/evidências | Status |
+|---|---|---|---|---|
+| 2026-12-01 | `feature/project-creation-menu` / [PR #8](https://github.com/User82bit/Lumenion/pull/8) | Reformulação do menu, validação de campos, presets 2D/3D e modos Simples/Avançado | PR aberto; nenhum workflow/status check reportado; build/lint e teste manual pendentes | Revisão |

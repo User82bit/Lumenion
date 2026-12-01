@@ -12,10 +12,12 @@ const STORAGE_KEY = 'lumenion:projects';
 
 export type ProjectDimension = '2D' | '3D';
 export type ScriptingMode = 'csharp' | 'lumen';
+export type ProjectTemplateId = '2d-platformer' | '2d-top-down' | '2d-strategy' | '3d-first-person' | '3d-third-person' | '3d-strategy' | 'custom';
 
 export interface ProjectConfig {
     dimension: ProjectDimension;
     scriptingMode: ScriptingMode;
+    templateId?: ProjectTemplateId;
     resolutionWidth: number;
     resolutionHeight: number;
     vsync: boolean;
@@ -45,6 +47,7 @@ export function defaultProjectConfig(): ProjectConfig {
     return {
         dimension: '2D',
         scriptingMode: 'csharp',
+        templateId: 'custom',
         resolutionWidth: 1920,
         resolutionHeight: 1080,
         vsync: true,

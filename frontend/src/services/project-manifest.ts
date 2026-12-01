@@ -95,6 +95,7 @@ export function createProjectManifest(project: ProjectManifestInput): ProjectMan
       },
       structure: {
         ...existing.structure,
+        templateId: project.config.templateId ?? existing.structure.templateId,
         dimension: project.config.dimension,
         scriptingMode: project.config.scriptingMode,
       },
@@ -124,7 +125,7 @@ export function createProjectManifest(project: ProjectManifestInput): ProjectMan
     },
     structure: {
       dimension: project.config.dimension,
-      templateId: 'custom',
+      templateId: project.config.templateId ?? 'custom',
       scriptingMode: project.config.scriptingMode,
     },
     settings: {

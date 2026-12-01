@@ -129,3 +129,76 @@
     color: var(--text-h);
 }
 .close-button:hover { filter: brightness(0.5);}
+
+/* Project Creator: organização por seções e adaptação para telas menores. */
+.project-creator { gap: 14px; max-height: min(78vh, 900px); overflow-y: auto; }
+.creator-section {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    padding: 14px;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    background: var(--code-bg);
+}
+.creator-section h3 { margin: 0; font-size: 14px; color: var(--text-h); }
+.creator-identity { display: flex; flex-direction: row; align-items: center; gap: 16px; }
+.creator-image { display: flex; flex-direction: column; align-items: center; gap: 8px; flex-shrink: 0; }
+.creator-image img { width: 104px; height: 104px; object-fit: cover; border-radius: 10px; }
+.creator-file-button {
+    position: relative;
+    display: inline-flex;
+    justify-content: center;
+    padding: 7px 10px;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    color: var(--text-h);
+    font-size: 12px;
+    cursor: pointer;
+}
+.creator-file-button input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
+.creator-field { display: flex; flex-direction: column; gap: 6px; min-width: 0; width: 100%; }
+.creator-field > span { font-size: 12px; font-weight: 600; color: var(--text-h); }
+.creator-field input, .creator-field select {
+    width: 100%;
+    min-width: 0;
+    box-sizing: border-box;
+    padding: 9px 11px;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    background: var(--code-bg);
+    color: var(--text-h);
+    font: inherit;
+}
+.creator-field small, .creator-section small { color: var(--text); opacity: .75; font-size: 11px; line-height: 1.4; }
+.creator-toolbar { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+.creator-toolbar strong { color: var(--text-h); font-size: 14px; }
+.creator-toolbar p { margin: 4px 0 0; color: var(--text); font-size: 11px; }
+.creator-mode-toggle { display: flex; flex-shrink: 0; gap: 4px; padding: 3px; border: 1px solid var(--border); border-radius: 8px; }
+.creator-mode-toggle button { padding: 6px 9px; border-radius: 5px; background: transparent; color: var(--text); font-size: 12px; }
+.creator-mode-toggle button.selected { background: var(--accent-bg); color: var(--text-h); }
+.game-dimension-button button { display: flex; flex-direction: column; align-items: center; gap: 4px; min-width: 110px; color: var(--text-h); cursor: pointer; }
+.game-dimension-button button:disabled { opacity: .55; cursor: not-allowed; }
+.game-dimension-button button span { font-size: 12px; font-weight: 600; }
+.config-row > .creator-field { flex: 1; }
+.creator-checkbox { display: flex; align-items: center; gap: 8px; color: var(--text-h); font-size: 13px; cursor: pointer; }
+.creator-checkbox input { width: 16px; height: 16px; accent-color: var(--accent); }
+.creator-submit {
+    width: 100%;
+    margin-top: 2px;
+    padding: 12px;
+    border: 1px solid var(--accent-border);
+    border-radius: 8px;
+    background: var(--accent-bg);
+    color: var(--text-h);
+    font-weight: 700;
+    cursor: pointer;
+}
+@media (max-width: 560px) {
+    .project-creator { max-height: 72vh; padding-left: 8px; padding-right: 8px; }
+    .creator-identity { flex-direction: column; align-items: stretch; }
+    .creator-toolbar { align-items: flex-start; flex-direction: column; }
+    .creator-mode-toggle { width: 100%; }
+    .creator-mode-toggle button { flex: 1; }
+    .game-dimension-button button { min-width: 0; flex: 1; }
+}
