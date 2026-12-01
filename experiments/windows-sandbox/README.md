@@ -67,6 +67,20 @@ dotnet run --project .\\experiments\\windows-sandbox\\WindowsSandbox.Poc.csproj 
 
 O teste de timer é executado com `node.exe -e "setTimeout(() => process.exit(0), 10)"`. Ele verifica inicialização do runtime e execução de um callback temporizado pelo event loop do libuv. O launcher deve registrar `APP_CONTAINER_VERIFIED=true`, `JOB_OBJECT_VERIFIED=true`, `OPTIONAL_CAPABILITIES=0` e `CHILD_EXIT_CODE=0`. O launcher preserva os argumentos individuais usando quoting compatível com a linha de comando do Windows. Se houver falha, preserve a linha `POC_FAILED at [...]` completa.
 
+## Teste negativo: isolamento do perfil do usuário
+
+O CI executa um teste Node.js que tenta listar o diretório indicado por `USERPROFILE` dentro do AppContainer. O teste só considera sucesso quando a operação é negada pelo Windows com `EACCES` ou `EPERM`. Se a listagem for permitida, o processo termina com código 1; erros inesperados ou ausência de `USERPROFILE` terminam com código 2. O teste não lê nem altera arquivos pessoais: tenta apenas enumerar a raiz do perfil.
+
+Para repetir manualmente no PowerShell:
+
+```powershell
+$nodePath = (Get-Command node.exe).Source
+$script = "const fs=require('node:fs/promises');const p=process.env.USERPROFILE;if(!p)process.exit(2);fs.readdir(p).then(()=>process.exit(1),e=>process.exit(e.code==='EACCES'||e.code==='EPERM'?0:2));"
+dotnet run --project .\\experiments\\windows-sandbox\\WindowsSandbox.Poc.csproj -c Release -- "$nodePath" -e $script
+```
+
+O resultado esperado é `CHILD_EXIT_CODE=0`, junto das verificações AppContainer e Job Object. Isso comprova somente a negação da enumeração do diretório raiz do perfil nesse ambiente; não substitui uma matriz de testes de caminhos, arquivos, links simbólicos, diretórios conhecidos e outras identidades.
+
 ## Limitações conhecidas deste estágio
 
 - O teste de timer comprova apenas um callback temporizado do event loop; não valida filesystem, IPC, rede, processos descendentes ou compatibilidade completa do libuv.
