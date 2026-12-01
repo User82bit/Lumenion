@@ -522,3 +522,39 @@ A etapa `feature/project-manifest-reconciliation` inicia a transição do `proje
 - A comparação de timestamps é uma estratégia inicial de resolução de conflito, não um mecanismo de bloqueio concorrente entre múltiplas instâncias.
 - A implementação depende das operações de manifesto existentes na bridge Windows. Outras plataformas continuam sem persistência física.
 - Conteúdo de cenas, scripts e assets ainda não é reconciliado; somente os dados contidos no manifesto v1 são sincronizados.
+
+
+## 19. Descoberta de projetos físicos e reconstrução do índice
+
+A branch `feature/project-manifest-directory-discovery` adiciona a primeira recuperação do índice local a partir de diretórios físicos.
+
+### Contrato da bridge
+
+A operação nativa `ListarProjetosNoDisco()` enumera somente diretórios diretos de:
+
+- `Documents/Lumenion Projects/CSharp/<projeto>`
+- `Documents/Lumenion Projects/LumenScript/<projeto>`
+
+A operação retorna nome, caminho absoluto e categoria de linguagem. Somente diretórios que contenham `project.manifest` são retornados. Não há varredura recursiva.
+
+### Controles de segurança e consistência
+
+- Diretórios e arquivos marcados como reparse point são ignorados/rejeitados para evitar redirecionamento para fora da raiz autorizada.
+- A bridge valida que o caminho do projeto seja filho direto de uma das duas categorias permitidas.
+- A enumeração tolera pastas removidas ou sem permissão, sem abortar a leitura das demais.
+- O frontend valida o manifesto v1, o ID numérico seguro, a categoria da pasta contra `scriptingMode` e colisões de ID.
+- Se duas pastas físicas apresentarem o mesmo ID, ambas são ignoradas para recuperação automática e o conflito é registrado.
+- Se o manifesto físico for mais recente ou tiver timestamp igual, ele restaura o registro; se o índice local for mais recente, o registro local é mantido e gravado no diretório descoberto.
+- A dimensão do projeto continua imutável durante a recuperação.
+
+### Fluxo de inicialização
+
+A Home mantém a lista local visível imediatamente. Em seguida, enumera os diretórios físicos, recupera registros ausentes e executa a reconciliação dos projetos conhecidos. Assim, o índice pode ser reconstruído após a perda do `localStorage`, desde que os diretórios e manifestos estejam presentes.
+
+### Limitações
+
+- Implementação física ainda é Windows-only, seguindo a bridge existente.
+- Projetos sem `project.manifest` não podem ser recuperados apenas pelo disco; projetos já conhecidos no índice local podem receber o manifesto por migração.
+- Pastas em categorias diferentes da estrutura oficial não são descobertas automaticamente.
+- A recuperação reconstrói apenas dados representados pelo manifesto v1; cenas, scripts e assets ainda não são materializados nem sincronizados.
+- A enumeração não tenta adivinhar IDs a partir de nomes de pastas; o manifesto é a autoridade da identidade.
