@@ -2,6 +2,8 @@ using Microsoft.Maui.Storage;
 using Microsoft.JSInterop;
 using System.IO;
 using System.Linq;
+using System.Text;
+using System.Text.Json;
 #if WINDOWS
 using System.Runtime.InteropServices.WindowsRuntime;
 #endif
@@ -137,4 +139,96 @@ public class EngineService
         throw new PlatformNotSupportedException("Criação de pasta de projeto ainda só é suportada no Windows.");
 #endif
     }
+
+    private const long MaxProjectManifestBytes = 2 * 1024 * 1024;
+
+    private static string ResolveProjectDirectory(string projectDirectory)
+    {
+        if (string.IsNullOrWhiteSpace(projectDirectory))
+            throw new ArgumentException("O caminho do projeto é obrigatório.", nameof(projectDirectory));
+
+        var projectsRoot = Path.GetFullPath(Path.Combine(
+            Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments),
+            "Lumenion Projects"
+        ));
+        var allowedPrefix = projectsRoot.TrimEnd(Path.DirectorySeparatorChar) + Path.DirectorySeparatorChar;
+        var fullPath = Path.GetFullPath(projectDirectory);
+
+        if (!fullPath.StartsWith(allowedPrefix, StringComparison.OrdinalIgnoreCase))
+            throw new UnauthorizedAccessException("O caminho informado não pertence à pasta de projetos do Lumenion.");
+
+        if (!Directory.Exists(fullPath))
+            throw new DirectoryNotFoundException("A pasta do projeto não existe.");
+
+        return fullPath;
+    }
+
+    [JSInvokable("SalvarManifestoProjeto")]
+    public static async Task<string> SalvarManifestoProjeto(string caminhoPasta, string manifestoJson)
+    {
+#if WINDOWS
+        if (string.IsNullOrWhiteSpace(manifestoJson))
+            throw new ArgumentException("O manifesto não pode estar vazio.", nameof(manifestoJson));
+
+        if (Encoding.UTF8.GetByteCount(manifestoJson) > MaxProjectManifestBytes)
+            throw new InvalidOperationException("O manifesto excede o limite de 2 MB.");
+
+        using (var document = JsonDocument.Parse(manifestoJson))
+        {
+            if (document.RootElement.ValueKind != JsonValueKind.Object ||
+                !document.RootElement.TryGetProperty("manifestVersion", out var version) ||
+                version.GetInt32() != 1)
+                throw new InvalidDataException("Manifesto inválido ou versão não suportada.");
+        }
+
+        var projectDirectory = ResolveProjectDirectory(caminhoPasta);
+        var manifestPath = Path.Combine(projectDirectory, "project.manifest");
+        var temporaryPath = manifestPath + "." + Guid.NewGuid().ToString("N") + ".tmp";
+
+        try
+        {
+            await File.WriteAllTextAsync(temporaryPath, manifestoJson, new UTF8Encoding(false));
+            File.Move(temporaryPath, manifestPath, true);
+            return manifestPath;
+        }
+        finally
+        {
+            if (File.Exists(temporaryPath))
+                File.Delete(temporaryPath);
+        }
+#else
+        await Task.CompletedTask;
+        throw new PlatformNotSupportedException("A persistência física do manifesto ainda está disponível somente no Windows.");
+#endif
+    }
+
+    [JSInvokable("LerManifestoProjeto")]
+    public static async Task<string?> LerManifestoProjeto(string caminhoPasta)
+    {
+#if WINDOWS
+        var projectDirectory = ResolveProjectDirectory(caminhoPasta);
+        var manifestPath = Path.Combine(projectDirectory, "project.manifest");
+
+        if (!File.Exists(manifestPath))
+            return null;
+
+        var fileInfo = new FileInfo(manifestPath);
+        if (fileInfo.Length > MaxProjectManifestBytes)
+            throw new InvalidDataException("O manifesto salvo excede o limite de 2 MB.");
+
+        var manifestoJson = await File.ReadAllTextAsync(manifestPath, Encoding.UTF8);
+        using var document = JsonDocument.Parse(manifestoJson);
+
+        if (document.RootElement.ValueKind != JsonValueKind.Object ||
+            !document.RootElement.TryGetProperty("manifestVersion", out var version) ||
+            version.GetInt32() != 1)
+            throw new InvalidDataException("Manifesto salvo inválido ou versão não suportada.");
+
+        return manifestoJson;
+#else
+        await Task.CompletedTask;
+        throw new PlatformNotSupportedException("A leitura física do manifesto ainda está disponível somente no Windows.");
+#endif
+    }
+
 }
