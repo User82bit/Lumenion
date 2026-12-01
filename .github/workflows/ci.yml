@@ -79,6 +79,17 @@ jobs:
           dotnet run --project .\experiments\windows-sandbox\WindowsSandbox.Poc.csproj --configuration Release --no-build -- "$nodePath" --version
           dotnet run --project .\experiments\windows-sandbox\WindowsSandbox.Poc.csproj --configuration Release --no-build -- "$nodePath" -e "setTimeout(() => process.exit(0), 10)"
 
+      - name: Verify Job Object rejects a second explicit process assignment
+        shell: pwsh
+        run: |
+          $nodePath = (Get-Command node.exe).Source
+          $output = dotnet run --project .\\experiments\\windows-sandbox\\WindowsSandbox.Poc.csproj --configuration Release --no-build -- --job-assignment-probe `"$nodePath`" -e `"process.exit(0)`"
+          $output | Write-Output
+          if ($LASTEXITCODE -ne 0) { throw "Job assignment probe launcher failed with exit code $LASTEXITCODE" }
+          if ($output -notmatch "JOB_SECOND_ASSIGNMENT_SUCCEEDED=false") { throw "The Job Object accepted a second explicit process assignment." }
+          if ($output -notmatch "JOB_SECOND_PROCESS_IN_JOB=false") { throw "The second process is unexpectedly a Job Object member." }
+          if ($output -notmatch "JOB_SECOND_PID_IN_JOB_LIST=false") { throw "The second PID unexpectedly appears in the Job Object process list." }
+
       - name: Verify Node.js cannot list the user profile
         shell: pwsh
         run: |
