@@ -146,7 +146,7 @@ export function deleteProject(id: number): void {
  * Atualiza o índice local a partir de um manifesto físico já validado.
  * Preserva o caminho da pasta e os metadados que não fazem parte do manifesto.
  */
-export function replaceProjectFromManifest(id: number, manifest: ProjectManifest): StoredProject {
+export function replaceProjectFromManifest(id: number, manifest: ProjectManifest, folderPath?: string): StoredProject {
     if (!validateProjectManifest(manifest)) {
         throw new Error('Não é possível reconstruir o projeto a partir de um manifesto inválido.');
     }
@@ -186,6 +186,7 @@ export function replaceProjectFromManifest(id: number, manifest: ProjectManifest
     };
     const updated: StoredProject = {
         ...existing,
+        ...(folderPath ? { folderPath } : {}),
         image: manifest.identity.image,
         gameName: manifest.identity.name,
         gameInfo: manifest.identity.description,
@@ -197,4 +198,87 @@ export function replaceProjectFromManifest(id: number, manifest: ProjectManifest
     all[id] = updated;
     writeAll(all);
     return updated;
+}
+
+
+/** Associa uma pasta descoberta ao registro local sem alterar seus timestamps ou manifesto. */
+export function attachProjectFolderPath(id: number, folderPath: string): StoredProject {
+    const all = readAll();
+    const existing = all[id];
+    if (!existing) throw new Error(`O projeto ${id} não existe no índice local.`);
+
+    if (existing.folderPath && existing.folderPath.toLowerCase() !== folderPath.toLowerCase()) {
+        throw new Error('O mesmo ID de projeto já está associado a outra pasta física.');
+    }
+
+    const updated = { ...existing, folderPath };
+    all[id] = updated;
+    writeAll(all);
+    return updated;
+}
+
+/**
+ * Recupera um projeto diretamente do manifesto físico, inclusive quando o
+ * índice local foi apagado. IDs inválidos e colisões de caminho são rejeitados.
+ */
+export function restoreProjectFromManifest(
+    manifest: ProjectManifest,
+    folderPath: string,
+): StoredProject {
+    if (!validateProjectManifest(manifest)) {
+        throw new Error('Não é possível restaurar um projeto a partir de um manifesto inválido.');
+    }
+
+    const id = Number(manifest.identity.id);
+    if (!Number.isSafeInteger(id) || id <= 0 || String(id) !== manifest.identity.id) {
+        throw new Error('O manifesto contém um ID de projeto inválido.');
+    }
+
+    const all = readAll();
+    const existing = all[id];
+    if (existing?.folderPath && existing.folderPath.toLowerCase() !== folderPath.toLowerCase()) {
+        throw new Error('O ID do manifesto já está associado a outra pasta física.');
+    }
+    if (existing) {
+        assertProjectDimensionUnchanged(existing.manifest.structure.dimension, manifest.structure.dimension);
+    }
+
+    const validTemplateIds: ProjectTemplateId[] = [
+        '2d-platformer', '2d-top-down', '2d-strategy',
+        '3d-first-person', '3d-third-person', '3d-strategy', 'custom',
+    ];
+    const requestedTemplate = manifest.structure.templateId as ProjectTemplateId;
+    const templateMatchesDimension =
+        (requestedTemplate.startsWith('2d-') && manifest.structure.dimension === '2D')
+        || (requestedTemplate.startsWith('3d-') && manifest.structure.dimension === '3D')
+        || requestedTemplate === 'custom';
+    const templateId = validTemplateIds.includes(requestedTemplate) && templateMatchesDimension
+        ? requestedTemplate
+        : 'custom';
+
+    const config: ProjectConfig = {
+        dimension: manifest.structure.dimension,
+        scriptingMode: manifest.structure.scriptingMode,
+        templateId,
+        resolutionWidth: manifest.settings.display.resolutionWidth,
+        resolutionHeight: manifest.settings.display.resolutionHeight,
+        vsync: manifest.settings.display.vsync,
+        gravity: manifest.settings.physics.gravity,
+        debugMode: manifest.settings.diagnostics.debugMode,
+    };
+
+    const restored = hydrateProject({
+        id,
+        image: manifest.identity.image,
+        gameName: manifest.identity.name,
+        gameInfo: manifest.identity.description,
+        config,
+        createdAt: manifest.identity.createdAt,
+        updatedAt: manifest.identity.updatedAt,
+        folderPath,
+        manifest,
+    });
+    all[id] = restored;
+    writeAll(all);
+    return restored;
 }
