@@ -299,6 +299,63 @@ A expressão “personalização da engine” neste contexto significa personali
 
 O contrato definitivo de temas, tokens, permissões e API permanece acompanhado pelo documento e TODO do Design System. Esta seção integra essa capacidade à arquitetura geral de extensões, sem declarar implementados os mecanismos descritos.
 
+
+### 7.6 Robustez, enquadramento e recuperação do IPC
+
+Esta seção define o comportamento de transporte e recuperação dos canais Windows Named Pipes. Os valores indicados como padrão inicial deverão ser confirmados por testes de carga, segurança e interoperabilidade antes da implementação de produção.
+
+#### Enquadramento das mensagens
+
+- O Named Pipe utilizará modo byte; limites de leitura do sistema operacional não serão tratados como limites de mensagem.
+- Cada frame terá cabeçalho fixo de 4 bytes contendo o tamanho do payload em inteiro sem sinal, big-endian, seguido pelo payload JSON codificado em UTF-8.
+- Cabeçalho e payload deverão ser lidos integralmente; leituras parciais são esperadas e não representam, por si só, erro.
+- O enquadramento será aplicado também às mensagens do handshake e da negociação de contrato, antes da liberação de chamadas normais.
+- O limite inicial recomendado é de 1 MiB por frame, excluindo o cabeçalho. O Host poderá impor limites menores por método/capacidade e um limite global configurável, mas nenhuma extensão poderá elevar o teto global.
+- O receptor validará o tamanho anunciado antes de alocar o buffer. Tamanho zero, tamanho acima do limite, overflow ou frame malformado implicam rejeição e encerramento do canal.
+- Após receber o payload completo, o Host valida UTF-8, JSON, profundidade/estrutura permitida, envelope JSON-RPC, versão negociada, método e schema dos parâmetros.
+- Escritas no mesmo canal serão serializadas para impedir interleaving de frames. Desconexão durante cabeçalho ou payload invalida o frame e encerra o canal; não se tenta retomar o frame em nova conexão.
+
+#### Chamadas, prazos e cancelamento
+
+- O Host aplicará deadline por chamada, com política padrão inicial de 30 segundos para operações IPC comuns. Métodos poderão declarar limites menores ou maiores quando justificado pelo contrato.
+- Operações longas deverão preferir modelo assíncrono: a chamada inicial valida e agenda o trabalho, devolve um identificador de operação e o progresso/conclusão é comunicado por eventos ou consulta de estado. Não manter uma chamada IPC aberta indefinidamente.
+- Ao expirar o deadline, o Host concluirá a chamada com erro de timeout padronizado e solicitará cancelamento cooperativo quando aplicável.
+- O cancelamento será uma notificação JSON-RPC definida pelo Lumenion, `lumenion.cancelRequest`, contendo o identificador da chamada-alvo. A notificação de cancelamento não recebe resposta JSON-RPC.
+- O cancelamento é cooperativo: não garante interrupção imediata, rollback ou reversão de efeitos já confirmados. Métodos que suportam cancelamento deverão documentar pontos seguros de interrupção.
+- O Host distinguirá timeout, cancelamento solicitado, cancelamento confirmado e operação concluída antes da chegada do cancelamento. Uma chamada cancelada não poderá ser automaticamente repetida.
+- IDs de requisição deverão ser únicos entre as chamadas em andamento de uma sessão autenticada. Respostas desconhecidas, duplicadas ou fora da sessão serão descartadas e registradas como violação do protocolo.
+
+#### Filas, concorrência e backpressure
+
+- Cada canal terá filas limitadas de entrada e saída, com limites por quantidade de mensagens e bytes acumulados.
+- Padrões iniciais recomendados por extensão: até 64 chamadas simultâneas, fila de saída de até 256 mensagens e orçamento de 4 MiB para mensagens enfileiradas. São limites iniciais de engenharia e deverão ser ajustados com medições.
+- O Host aplicará limites globais adicionais para que filas e chamadas de todas as extensões não ultrapassem o orçamento global.
+- Ao atingir um limite, o Host aplicará backpressure e rejeitará novas operações com erro de recurso/frequência apropriado (por exemplo, -32008), sem crescimento ilimitado de memória.
+- Notificações que não possam ser enfileiradas poderão ser descartadas somente conforme política explícita do evento; eventos críticos deverão usar confirmação por chamada ou mecanismo durável apropriado.
+- A ordenação será preservada por canal para frames enviados. Não haverá garantia de ordenação global entre canais ou operações assíncronas concorrentes.
+- A fila de uma extensão não poderá bloquear leitura, escrita ou processamento de outras extensões.
+
+#### Desconexão e recuperação
+
+- Toda desconexão invalida a sessão IPC, suas credenciais de sessão e o estado de negociação. A reconexão cria novo canal, repete ACL/PID/handshake e negocia novamente o contrato antes de aceitar chamadas.
+- Chamadas em andamento no canal perdido serão concluídas localmente como falha de transporte/extensão indisponível. O Host não retransmitirá automaticamente operações que possam ter produzido efeitos.
+- Retry automático só será permitido quando o método declarar explicitamente semântica idempotente/repetível e a política do Host autorizar. Caso contrário, a extensão chamadora receberá resultado indeterminado e decidirá como reconciliar o estado.
+- O Runtime Supervisor poderá reiniciar somente o processo afetado, sem reiniciar o Host ou outros runtimes, desde que a falha não indique comprometimento do próprio Host.
+- Política inicial recomendada de reinício: backoff exponencial com jitter (aproximadamente 1, 2, 4, 8, 16 e até 30 segundos), limitado a 5 tentativas em uma janela de 5 minutos. Após exceder o limite, aplicar circuit breaker, marcar a extensão como falha/suspensa e exigir intervenção do usuário ou uma janela de recuperação definida pelo Host.
+- Falhas de autenticação, tentativa de sequestro do pipe, frames deliberadamente inválidos ou violações repetidas de protocolo não devem provocar ciclos automáticos ilimitados de reinício; o Host registrará evento de segurança e suspenderá o processo conforme a política de risco.
+- Antes de reiniciar, o Supervisor encerrará o processo antigo, invalidará seu canal e credenciais, garantirá que o processo não permaneça ativo e só então criará nova instância autenticada.
+- Estado durável necessário à recuperação deverá ser salvo por APIs explícitas. Memória do processo, filas IPC e chamadas pendentes não são estado durável.
+
+#### Observabilidade e isolamento de falhas
+
+- Cada chamada, frame rejeitado, timeout, cancelamento, desconexão e tentativa de reinício terá contexto de correlação nos logs protegidos do Host.
+- Logs registrarão extensão, sessão, método, tamanho do frame, duração, resultado e motivo técnico sem registrar segredos ou conteúdo sensível por padrão.
+- Métricas por extensão e globais incluirão chamadas ativas, tamanho das filas, bytes enfileirados, latência, timeouts, rejeições por limite, desconexões e reinícios.
+- Um frame inválido encerra apenas o canal/processo responsável, salvo evidência de falha sistêmica no Host.
+- Erros de transporte serão mapeados para o catálogo de erros IPC já definido, sem expor detalhes internos do Windows ou stack traces à extensão.
+
+A especificação estabelece padrões iniciais para permitir implementação e testes. Tamanhos, quotas, prazos e política de reinício deverão ser calibrados por testes de carga, cenários de falha e revisão de segurança; a implementação não poderá enfraquecer os limites globais nem fazer retry de operações não idempotentes.
+
 ## 8. Permissões e operações sensíveis
 
 As permissões serão granulares, declaradas no manifesto e verificadas pelo Extension Manager. A extensão não pode conceder permissões a si mesma.
@@ -441,9 +498,9 @@ Os itens abaixo não devem ser considerados aprovados por inferência:
 - formato final do manifesto e do pacote;
 - algoritmo de assinatura, verificação de integridade e cadeia de confiança do Marketplace;
 - valores padrão e métricas para limites de CPU/memória;
-- ACLs detalhadas, associação segura do PID à instância supervisionada, proteção contra pipe hijacking, reconexão e timeouts do IPC;
+- ACLs detalhadas, associação segura do PID à instância supervisionada, proteção contra pipe hijacking e parâmetros finais do handshake IPC;
 - política exata de ativação automática e callbacks de ciclo de vida;
-- schemas definitivos de detalhes de erro por módulo, política de retry/backoff, notificações e regras de correlação; os códigos e categorias comuns do IPC já estão definidos na seção 7.4;
+- schemas definitivos de detalhes de erro por módulo, política de retry/backoff de chamadas de negócio, notificações e regras de correlação; o transporte IPC, seus limites iniciais, timeouts, cancelamento, filas e recuperação estão especificados na seção 7.6;
 - estratégia de armazenamento de permissões e histórico/auditoria;
 - política de atualização, rollback e recuperação de falhas.
 
