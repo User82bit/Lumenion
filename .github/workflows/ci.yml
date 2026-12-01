@@ -53,3 +53,18 @@ jobs:
         run: dotnet restore Lumenion.csproj -p:TargetFramework=net10.0-android
       - name: Build Android target
         run: dotnet build Lumenion.csproj --configuration Release --no-restore -f net10.0-android
+
+  windows-sandbox-poc:
+    name: Windows - AppContainer / Job Object PoC
+    runs-on: windows-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Configure .NET SDK
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - name: Build isolated PoC
+        run: dotnet build .\experiments\windows-sandbox\WindowsSandbox.Poc.csproj --configuration Release
+      - name: Run AppContainer and Job Object smoke test
+        run: dotnet run --project .\experiments\windows-sandbox\WindowsSandbox.Poc.csproj --configuration Release --no-build
