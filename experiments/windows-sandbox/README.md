@@ -112,13 +112,25 @@ O fixture é criado no mesmo volume do diretório temporário, condição necess
 
 Esta validação não cobre symbolic links, junctions, mount points, reparse points em geral ou outras técnicas de redirecionamento de caminho.
 
-## Diagnóstico: criação de processos descendentes
+## Diagnóstico: criação e vida útil de processos descendentes
 
-A primeira tentativa de validar o bloqueio de processos filhos terminou com código de saída 2 no Node.js. Isso significa que ocorreu um evento `error`, mas o código `error.code` não estava entre os valores inicialmente aceitos. Não classificar esse resultado como sucesso nem ampliar permissões.
+A primeira versão do diagnóstico observava o evento `spawn` e encerrava imediatamente o processo filho. Isso não é suficiente para concluir que o filho conseguiu executar: no Windows, a criação pode retornar um handle antes de o sistema concluir a associação do descendente ao Job Object e aplicar o limite de processos ativos.
 
-Para identificar o mapeamento Windows/libuv, o script de diagnóstico converte o código recebido em um exit code observável pelo launcher:
+A documentação da Microsoft estabelece que processos criados por um membro de um Job Object são associados ao mesmo Job por padrão, salvo configuração de breakaway. Também documenta que, se a associação exceder `JOB_OBJECT_LIMIT_ACTIVE_PROCESS`, o processo é encerrado e a associação falha. Portanto, o evento `spawn` isolado não é critério de aprovação nem prova de escape do Job Object.
 
-| Exit code do processo Node.js | `error.code` |
+O diagnóstico atualizado mantém o filho vivo por cinco segundos e aguarda o evento `exit`, sem chamar `child.kill()`. O filho termina voluntariamente com código 42 se conseguir permanecer ativo durante todo o intervalo. O processo pai codifica o resultado no exit code observado pelo launcher:
+
+| Exit code do processo Node.js pai | Interpretação |
+|---:|---|
+| 1 | Filho permaneceu ativo por cinco segundos e terminou voluntariamente com código 42; possível falha de enforcement |
+| 2 | Filho terminou com sinal; requer investigação |
+| 10–21 | Evento `error`, conforme tabela abaixo |
+| 50–250 | Filho terminou com código 0–200; valor codificado como 50 + código do filho |
+| 99 | Erro desconhecido ou código de saída fora da faixa diagnóstica |
+
+Mapeamento dos erros do evento `error`:
+
+| Exit code do processo Node.js pai | `error.code` |
 |---:|---|
 | 10 | EACCES |
 | 11 | EPERM |
@@ -132,10 +144,8 @@ Para identificar o mapeamento Windows/libuv, o script de diagnóstico converte o
 | 19 | ENOTSUP |
 | 20 | EPIPE |
 | 21 | ECONNREFUSED |
-| 99 | Outro código ou código ausente |
-| 1 | O evento `spawn` ocorreu: processo filho criado |
 
-O CI executa esse diagnóstico separadamente e não o considera aprovação do bloqueio. A saída deve ser correlacionada com o exit code do launcher para determinar o próximo ajuste. O resultado final só será aprovado quando o bloqueio for explicado e validado por evidência.
+O diagnóstico continua investigativo: nenhum resultado diferente de uma evidência confirmada deve ser tratado automaticamente como bloqueio correto. Em particular, um filho encerrado com código inesperado precisa ter seu status nativo identificado antes de se tornar critério de aprovação.
 
 ## Limitações conhecidas deste estágio
 
