@@ -246,7 +246,7 @@ Os templates configuram somente os campos que a engine já expõe no modelo atua
 
 **Status:** Em desenvolvimento  
 **Branch:** `feature/project-manifest-reconciliation`  
-**PR:** A preparar para `homologa`.
+**PR:** [#9 — feat: reconcile project manifest with local index](https://github.com/User82bit/Lumenion/pull/9), integrado em `homologa` em 2026-12-01.
 
 #### Implementação realizada nesta branch
 
@@ -274,4 +274,51 @@ A reconstrução só percorre projetos já listados no `localStorage`; não há 
 
 | Data | Branch/PR | Alterações | Testes/evidências | Status |
 |---|---|---|---|---|
-| 2026-12-01 | `feature/project-manifest-reconciliation` / PR pendente | Serviço de reconciliação, atualização do índice a partir do manifesto validado e execução na inicialização da Home | Revisão estática; typecheck, lint, testes e build ainda pendentes | Em desenvolvimento |
+| 2026-12-01 | `feature/project-manifest-reconciliation` / [PR #9](https://github.com/User82bit/Lumenion/pull/9) | Serviço de reconciliação, atualização do índice a partir do manifesto validado e execução na inicialização da Home | PR integrado em `homologa`; validação real do CI identificou falhas C# preexistentes que estão sendo corrigidas na etapa seguinte | Concluída |
+
+
+### Descoberta de diretórios e reconstrução do índice — `feature/project-manifest-directory-discovery`
+
+**Status:** Em desenvolvimento  
+**Branch:** `feature/project-manifest-directory-discovery`  
+**PR:** A preparar para `homologa`.
+
+#### Análise do CI anterior — PR #12
+
+Execução analisada: [GitHub Actions run #46632871936](https://github.com/User82bit/Lumenion/actions/runs/46632871936), commit `56dad8c1a7e0239dcf243e853c50d1ed2eebc06b`.
+
+- [x] Frontend React/TypeScript: npm ci, Oxlint e build TypeScript/Vite aprovados.
+- [x] Backend: instalação do workload MAUI Android e restore aprovados.
+- [x] Identificar falhas reais de compilação C#.
+- [x] Corrigir acessibilidade inconsistente do retorno de `ExtensionsService.WriteCMD`, substituindo o tipo interno `resolve` por `CommandResult` público com propriedades serializáveis.
+- [x] Remover injeção não utilizada de `EngineService` do componente `JsBridge.razor`; a classe de serviço já existe no namespace C# e continua registrada no DI.
+- [ ] Reexecutar CI no PR desta etapa e confirmar build Android aprovado.
+
+Erros identificados no log original:
+- `CS0050`: `WriteCMD(string)` era público e retornava `resolve`, tipo interno.
+- `CS0246`: `JsBridge.razor` referenciava `EngineService` sem import de namespace; a injeção não era utilizada.
+
+#### Descoberta e restauração física
+
+- [x] Criar DTO nativo com nome, caminho e modo de programação.
+- [x] Adicionar `ListarProjetosNoDisco` à bridge C#.
+- [x] Enumerar somente filhos diretos de `Documents/Lumenion Projects/CSharp` e `LumenScript`.
+- [x] Ignorar diretórios sem manifesto, links/reparse points e entradas inacessíveis.
+- [x] Restringir operações de leitura/gravação a diretórios diretos das categorias autorizadas.
+- [x] Expor a enumeração no hook `useBridge`.
+- [x] Restaurar registros ausentes do índice a partir de manifestos v1 válidos.
+- [x] Validar IDs, duplicidade, caminho já associado, dimensão e correspondência entre categoria e modo de programação.
+- [x] Preservar a cópia local quando seu timestamp for mais recente e gravá-la no diretório descoberto.
+- [x] Integrar a reconstrução ao carregamento da Home.
+- [ ] Testar perda total do `localStorage`, duplicidade de IDs, manifesto inválido e diretório inacessível.
+- [ ] Executar lint, typecheck, build frontend e build Android pelo CI.
+- [ ] Implementar enumeração equivalente para Android, iOS e Mac Catalyst.
+- [ ] Definir recuperação/migração assistida de pastas antigas sem manifesto.
+
+#### Limitações
+
+A enumeração e a persistência física continuam Windows-only. Projetos sem manifesto não podem ser reconstruídos após perda do índice, e a recuperação não materializa cenas, scripts ou assets. O manifesto é a fonte da identidade; o nome da pasta não é usado para inventar um ID.
+
+| Data | Branch/PR | Alterações | Testes/evidências | Status |
+|---|---|---|---|---|
+| 2026-12-01 | `feature/project-manifest-directory-discovery` / PR pendente | Enumeração segura, reconstrução do índice, correções dos dois erros C# revelados pelo CI e documentação | Revisão estática; CI e testes de cenários reais pendentes | Em desenvolvimento |
