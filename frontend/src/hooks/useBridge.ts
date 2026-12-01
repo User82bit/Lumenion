@@ -1,4 +1,10 @@
-// 🌳 Espelha a classe FolderNode do C# — cada nó é uma pasta ou um arquivo.
+// 🌳 Espelha os DTOs de diretório enviados pela bridge C#.
+export interface ProjectDirectoryEntry {
+    name: string;
+    folderPath: string;
+    scriptingMode: 'csharp' | 'lumen';
+}
+
 export interface ProjectTreeNode {
     name: string;
     isDirectory: boolean;
@@ -90,7 +96,16 @@ export function useBridge() {
     };
 
 
-    // 5. Grava o manifesto versionado na raiz física do projeto.
+    // 5. Lista projetos físicos que possuem manifesto, sem percorrer subpastas.
+    const ListarProjetosNoDisco = async (): Promise<ProjectDirectoryEntry[]> => {
+        await aguardarDotNet();
+        return await (window as any).DotNet.invokeMethodAsync(
+            'Lumenion',
+            'ListarProjetosNoDisco'
+        );
+    };
+
+    // 6. Grava o manifesto versionado na raiz física do projeto.
     const SalvarManifestoProjeto = async (caminhoPasta: string, manifestoJson: string): Promise<string> => {
         await aguardarDotNet();
         return await (window as any).DotNet.invokeMethodAsync(
@@ -101,7 +116,7 @@ export function useBridge() {
         );
     };
 
-    // 6. Lê o manifesto físico; null significa que o projeto ainda não possui arquivo.
+    // 7. Lê o manifesto físico; null significa que o projeto ainda não possui arquivo.
     const LerManifestoProjeto = async (caminhoPasta: string): Promise<string | null> => {
         await aguardarDotNet();
         return await (window as any).DotNet.invokeMethodAsync(
@@ -111,5 +126,5 @@ export function useBridge() {
         );
     };
 
-    return { SelectLightFile, ExportLightFile, CriarPastaDoProjeto, LerArvoreDoProjeto, SalvarManifestoProjeto, LerManifestoProjeto };
+    return { SelectLightFile, ExportLightFile, CriarPastaDoProjeto, LerArvoreDoProjeto, ListarProjetosNoDisco, SalvarManifestoProjeto, LerManifestoProjeto };
 }
