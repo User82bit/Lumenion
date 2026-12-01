@@ -465,3 +465,37 @@ Esta etapa ainda não muda a inicialização do Project Core para ler o disco co
 A gravação física ainda é Windows-only. Android, iOS e Mac Catalyst precisam de implementação própria com APIs de armazenamento apropriadas. A importação `.light` também ainda não extrai cenas, scripts e assets reais para a pasta; esta integração persiste somente o manifesto gerado pelo modelo atual. Assets selecionados pela interface ainda podem ser URLs temporárias `blob:` e precisam ser copiados para o diretório `Assets` antes de serem tratados como referências duráveis.
 
 Build C#/MAUI, typecheck, lint e testes automatizados permanecem pendentes; não considerar esta etapa homologada até sua execução.
+
+
+## 17. Menu de criação: presets e níveis de configuração
+
+A branch `feature/project-creation-menu` reorganiza o Project Creator em seções de identidade, projeto, programação, display, física e diagnóstico.
+
+### Templates disponíveis
+
+| Template | Dimensão | Preset de gravidade |
+|---|---|---:|
+| Plataforma 2D | 2D | 9,8 |
+| Visão superior 2D | 2D | 0 |
+| Estratégia 2D | 2D | 0 |
+| Primeira pessoa 3D | 3D | 9,8 |
+| Terceira pessoa 3D | 3D | 9,8 |
+| Estratégia 3D | 3D | 0 |
+| Personalizado | Mantém a dimensão selecionada | 9,8 inicial |
+
+Todos os templates iniciam com 1920×1080 e VSync ligado. O usuário pode ajustar os valores antes de criar o projeto. Os templates de dimensão diferente ficam indisponíveis quando se edita um projeto, respeitando a imutabilidade da dimensão.
+
+### Resolução
+
+Presets: 1280×720 (HD), 1600×900 (HD+), 1920×1080 (Full HD), 2560×1440 (QHD), 3840×2160 (4K) e personalizada. A validação atual aceita largura entre 320 e 7680 e altura entre 200 e 4320, sempre em pixels inteiros.
+
+### Modos Simples e Avançado
+
+- Simples: identidade, template, dimensão, linguagem, resolução e VSync.
+- Avançado: mantém as opções simples e revela gravidade e modo de depuração.
+
+A interface não expõe ainda controles fictícios para renderização, input, áudio ou câmera, pois esses parâmetros ainda não têm contrato funcional na engine. Eles serão adicionados quando houver suporte correspondente no ProjectManifest e nos subsistemas.
+
+### Limite funcional dos templates
+
+Os templates atuais apenas aplicam valores aos campos existentes no modelo do projeto. Eles não criam automaticamente cenas, câmeras, personagens, controladores, sistemas de física completos ou mecânicas de jogo. A criação desses elementos depende de etapas futuras do Game Editor/engine.
