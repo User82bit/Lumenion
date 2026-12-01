@@ -30,7 +30,8 @@ internal static class Program
         }
 
         bool filesystemAllowlistTest = args.Length > 0 && args[0] == "--filesystem-allowlist";
-        int argumentOffset = filesystemAllowlistTest ? 1 : 0;
+        bool jobAssignmentProbeTest = args.Length > 0 && args[0] == "--job-assignment-probe";
+        int argumentOffset = filesystemAllowlistTest || jobAssignmentProbeTest ? 1 : 0;
         if (filesystemAllowlistTest && args.Length < 4)
         {
             Console.Error.WriteLine("Uso: --filesystem-allowlist <executável> <argumentos...>");
@@ -52,7 +53,7 @@ internal static class Program
 
         try
         {
-            RunInAppContainer(executable, arguments, filesystemAllowlistTest);
+            RunInAppContainer(executable, arguments, filesystemAllowlistTest, jobAssignmentProbeTest);
             return 0;
         }
         catch (Exception exception)
@@ -186,7 +187,79 @@ internal static class Program
         return result.ToString();
     }
 
-    private static void RunInAppContainer(string executable, string arguments, bool filesystemAllowlistTest)
+
+    private static void ProbeSecondJobAssignment(
+        IntPtr job, string executable, string commandLine, string? workingDirectory,
+        ref STARTUPINFOEX startupInfo)
+    {
+        PROCESS_INFORMATION secondProcess = default;
+        bool assigned = false;
+        int assignmentError = 0;
+        bool secondProcessInJob = false;
+        bool secondPidInJobList = false;
+        uint secondExitCode = uint.MaxValue;
+
+        try
+        {
+            CurrentStage = "CreateProcessW(second suspended process)";
+            if (!NativeMethods.CreateProcess(
+                executable, new StringBuilder(commandLine),
+                IntPtr.Zero, IntPtr.Zero, false,
+                CreateSuspended | ExtendedStartupInfoPresent | CreateNoWindow,
+                IntPtr.Zero, workingDirectory, ref startupInfo, out secondProcess))
+                throw new Win32Exception(Marshal.GetLastWin32Error());
+
+            CurrentStage = "AssignProcessToJobObject(second process)";
+            assigned = NativeMethods.AssignProcessToJobObject(job, secondProcess.Process);
+            if (!assigned)
+                assignmentError = Marshal.GetLastWin32Error();
+
+            CurrentStage = "IsProcessInJob(second process)";
+            if (!NativeMethods.IsProcessInJob(secondProcess.Process, job, out secondProcessInJob))
+                throw new Win32Exception(Marshal.GetLastWin32Error());
+
+            CurrentStage = "QueryInformationJobObject(second process membership)";
+            secondPidInJobList = QueryJobProcessIds(job).Contains(secondProcess.ProcessId);
+
+            // Never resume the probe process. Terminate it before the primary
+            // process is resumed, even if the unexpected assignment succeeds.
+            CurrentStage = "TerminateProcess(second suspended process)";
+            if (!NativeMethods.TerminateProcess(secondProcess.Process, 0))
+            {
+                int terminateError = Marshal.GetLastWin32Error();
+                if (NativeMethods.WaitForSingleObject(secondProcess.Process, 5_000) != WaitObject0)
+                    throw new Win32Exception(terminateError);
+            }
+
+            CurrentStage = "WaitForSingleObject(second process)";
+            if (NativeMethods.WaitForSingleObject(secondProcess.Process, 5_000) != WaitObject0)
+                throw new TimeoutException("O processo de diagnóstico não terminou após TerminateProcess.");
+
+            CurrentStage = "GetExitCodeProcess(second process)";
+            if (!NativeMethods.GetExitCodeProcess(secondProcess.Process, out secondExitCode))
+                throw new Win32Exception(Marshal.GetLastWin32Error());
+
+            Console.WriteLine($"JOB_SECOND_ASSIGNMENT_SUCCEEDED={assigned.ToString().ToLowerInvariant()}");
+            Console.WriteLine($"JOB_SECOND_ASSIGNMENT_WIN32_ERROR={assignmentError}");
+            Console.WriteLine($"JOB_SECOND_PROCESS_IN_JOB={secondProcessInJob.ToString().ToLowerInvariant()}");
+            Console.WriteLine($"JOB_SECOND_PID_IN_JOB_LIST={secondPidInJobList.ToString().ToLowerInvariant()}");
+            Console.WriteLine($"JOB_SECOND_PROCESS_EXIT_CODE={secondExitCode}");
+        }
+        finally
+        {
+            if (secondProcess.Process != IntPtr.Zero)
+            {
+                NativeMethods.TerminateProcess(secondProcess.Process, 0);
+                NativeMethods.WaitForSingleObject(secondProcess.Process, 5_000);
+            }
+            if (secondProcess.Thread != IntPtr.Zero)
+                NativeMethods.CloseHandle(secondProcess.Thread);
+            if (secondProcess.Process != IntPtr.Zero)
+                NativeMethods.CloseHandle(secondProcess.Process);
+        }
+    }
+
+    private static void RunInAppContainer(string executable, string arguments, bool filesystemAllowlistTest, bool jobAssignmentProbeTest)
     {
         IntPtr appContainerSid = IntPtr.Zero;
         SandboxTestDirectory? testDirectory = null;
@@ -324,6 +397,9 @@ internal static class Program
             Console.WriteLine("JOB_OBJECT_VERIFIED=true");
             Console.WriteLine($"EXECUTABLE={executable}");
             Console.WriteLine("OPTIONAL_CAPABILITIES=0");
+
+            if (jobAssignmentProbeTest)
+                ProbeSecondJobAssignment(job, executable, commandLine, workingDirectory, ref startupInfo);
 
             // Read back the effective Job configuration and accounting while the
             // assigned process is still suspended. This also validates that the
