@@ -36,7 +36,7 @@ jobs:
   build-android:
     name: Restore and build (.NET 10 / Android)
     runs-on: ubuntu-latest
-    timeout-minutes: 35
+    timeout-minutes: 45
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -47,9 +47,6 @@ jobs:
           distribution: temurin
           java-version: "17"
 
-      - name: Configure Android SDK
-        uses: android-actions/setup-android@v3
-
       - name: Configure .NET SDK
         uses: actions/setup-dotnet@v4
         with:
@@ -57,6 +54,14 @@ jobs:
 
       - name: Install MAUI Android workload
         run: dotnet workload install maui-android
+
+      - name: Install Android SDK dependencies
+        run: >
+          dotnet build Lumenion.csproj
+          --target:InstallAndroidDependencies
+          --framework net10.0-android
+          -p:AndroidSdkDirectory="$HOME/Android/Sdk"
+          -p:AcceptAndroidSDKLicenses=True
 
       - name: Restore dependencies
         run: dotnet restore Lumenion.csproj -p:TargetFramework=net10.0-android
