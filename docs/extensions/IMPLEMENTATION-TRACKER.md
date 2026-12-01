@@ -40,7 +40,7 @@ Este arquivo acompanha o processo completo. Atualizar os estados durante cada et
 | Especificação de reconexão e recuperação de runtimes | Concluído | Nova autenticação/negociação por sessão, sem replay automático não idempotente, reinício isolado e circuit breaker. |
 | Especificação do sandbox Windows para runtimes Node.js | Concluído | Política proposta: AppContainer preferencial e obrigatório para execução não confiável, Restricted Token, Job Objects, ACLs isoladas e Node Permission Model complementar; prova de conceito e revisão de segurança pendentes. |
 | Modelo de ameaças e fronteiras de confiança | Revisão | Ativos, atores, 16 cenários de ameaça, controles, riscos residuais e critérios de aceitação registrados em `SECURITY-THREAT-MODEL.md`; revisão especializada e evidências de teste pendentes. |
-| Prova de conceito AppContainer + Job Object | Em desenvolvimento | Launcher experimental isolado em `experiments/windows-sandbox/`; execução manual reportou Win32 error 122. Diagnóstico por etapa adicionado; identificar e corrigir a chamada nativa antes de prosseguir. Node.js, IPC e testes negativos não implementados. |
+| Prova de conceito AppContainer + Job Object | Em desenvolvimento | Diagnóstico identificou `InitializeProcThreadAttributeList`: o tamanho era descartado pelo parâmetro `out` na segunda chamada. Correção `ref` preparada; aguardando CI e nova execução manual. Node.js, IPC e testes negativos não implementados. |
 | Definição dos limites de recursos | Concluído | Limites globais e individuais configuráveis. |
 | Definição de compatibilidade | Concluído | Resolver adaptativo com aliases oficiais e desativação localizada de operações incompatíveis. |
 | Definição da entrega gradual da API | Concluído | Três fases de módulos registradas na especificação. |
@@ -186,3 +186,15 @@ Este arquivo acompanha o processo completo. Atualizar os estados durante cada et
 - README atualizado para solicitar a linha diagnóstica completa na próxima execução.
 - Não foi presumida a causa nem alterada a política de segurança para contornar a falha.
 - Próxima ação: executar novamente em Windows, identificar a API exata e corrigir a assinatura/estrutura/parâmetro correspondente antes de continuar os testes de sandbox.
+
+
+### 2026-12-01 — Correção do tamanho de STARTUPINFOEX attribute list
+
+**Status:** Em desenvolvimento — correção implementada em branch própria; CI e repetição do teste Windows pendentes.
+
+- A execução manual identificou `InitializeProcThreadAttributeList-initialize` como origem de `ERROR_INSUFFICIENT_BUFFER (122)`.
+- Causa: a assinatura P/Invoke usava `out nuint size`; na segunda chamada, `out _` não preservava o tamanho obtido na consulta inicial.
+- Alterada a assinatura para `ref nuint size`, mantendo o mesmo valor entre a consulta inicial e a inicialização efetiva.
+- A consulta inicial agora valida explicitamente o comportamento esperado: retorno `false`, erro Win32 122 e tamanho diferente de zero.
+- Nenhum fallback fora do AppContainer ou ampliação de permissões foi introduzido.
+- Próxima validação: CI Windows e execução manual completa, incluindo criação do processo, associação ao Job Object e verificação do token AppContainer.
