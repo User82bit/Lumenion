@@ -1,0 +1,351 @@
+using System.ComponentModel;
+using System.Runtime.InteropServices;
+using System.Text;
+
+internal static class Program
+{
+    private const string ProfileName = "Lumenion.Sandbox.Poc";
+    private const uint CreateSuspended = 0x00000004;
+    private const uint ExtendedStartupInfoPresent = 0x00080000;
+    private const uint CreateNoWindow = 0x08000000;
+    private const uint JobObjectLimitActiveProcess = 0x00000008;
+    private const uint JobObjectLimitKillOnJobClose = 0x00002000;
+    private const int ProcThreadAttributeSecurityCapabilities = 0x00020009;
+    private const int TokenIsAppContainer = 29;
+    private const uint TokenQuery = 0x0008;
+    private const uint WaitObject0 = 0;
+    private const uint WaitTimeout = 258;
+    private const int ErrorAlreadyExistsHResult = unchecked((int)0x800700B7);
+
+    public static int Main(string[] args)
+    {
+        if (!OperatingSystem.IsWindows())
+        {
+            Console.Error.WriteLine("Este PoC só pode ser executado no Windows.");
+            return 2;
+        }
+
+        string executable = args.Length > 0
+            ? Path.GetFullPath(args[0])
+            : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.System), "whoami.exe");
+        string arguments = args.Length > 1 ? string.Join(' ', args.Skip(1)) : "/all";
+
+        if (!File.Exists(executable))
+        {
+            Console.Error.WriteLine($"Executável não encontrado: {executable}");
+            return 2;
+        }
+
+        try
+        {
+            RunInAppContainer(executable, arguments);
+            return 0;
+        }
+        catch (Exception exception)
+        {
+            Console.Error.WriteLine($"POC_FAILED: {exception.GetType().Name}: {exception.Message}");
+            return 1;
+        }
+    }
+
+    private static void RunInAppContainer(string executable, string arguments)
+    {
+        IntPtr appContainerSid = IntPtr.Zero;
+        IntPtr attributeList = IntPtr.Zero;
+        IntPtr securityCapabilitiesPtr = IntPtr.Zero;
+        IntPtr job = IntPtr.Zero;
+        PROCESS_INFORMATION processInfo = default;
+
+        try
+        {
+            int hr = NativeMethods.CreateAppContainerProfile(
+                ProfileName, "Lumenion Sandbox PoC",
+                "Perfil experimental sem capacidades opcionais.",
+                IntPtr.Zero, 0, out appContainerSid);
+
+            if (hr == ErrorAlreadyExistsHResult)
+                Marshal.ThrowExceptionForHR(NativeMethods.DeriveAppContainerSidFromAppContainerName(ProfileName, out appContainerSid));
+            else
+                Marshal.ThrowExceptionForHR(hr);
+
+            SECURITY_CAPABILITIES securityCapabilities = new()
+            {
+                AppContainerSid = appContainerSid,
+                Capabilities = IntPtr.Zero,
+                CapabilityCount = 0,
+                Reserved = 0
+            };
+            securityCapabilitiesPtr = Marshal.AllocHGlobal(Marshal.SizeOf<SECURITY_CAPABILITIES>());
+            Marshal.StructureToPtr(securityCapabilities, securityCapabilitiesPtr, false);
+
+            _ = NativeMethods.InitializeProcThreadAttributeList(IntPtr.Zero, 1, 0, out nuint attributeListSize);
+            attributeList = Marshal.AllocHGlobal(checked((int)attributeListSize));
+            if (!NativeMethods.InitializeProcThreadAttributeList(attributeList, 1, 0, out _))
+                throw new Win32Exception(Marshal.GetLastWin32Error());
+
+            if (!NativeMethods.UpdateProcThreadAttribute(
+                attributeList, 0, (IntPtr)ProcThreadAttributeSecurityCapabilities,
+                securityCapabilitiesPtr, (nuint)Marshal.SizeOf<SECURITY_CAPABILITIES>(),
+                IntPtr.Zero, IntPtr.Zero))
+                throw new Win32Exception(Marshal.GetLastWin32Error());
+
+            job = NativeMethods.CreateJobObject(IntPtr.Zero, null);
+            if (job == IntPtr.Zero)
+                throw new Win32Exception(Marshal.GetLastWin32Error());
+
+            JOBOBJECT_EXTENDED_LIMIT_INFORMATION limits = new();
+            limits.BasicLimitInformation.LimitFlags =
+                JobObjectLimitActiveProcess | JobObjectLimitKillOnJobClose;
+            limits.BasicLimitInformation.ActiveProcessLimit = 1;
+
+            IntPtr limitsPtr = Marshal.AllocHGlobal(Marshal.SizeOf<JOBOBJECT_EXTENDED_LIMIT_INFORMATION>());
+            try
+            {
+                Marshal.StructureToPtr(limits, limitsPtr, false);
+                if (!NativeMethods.SetInformationJobObject(job, 9, limitsPtr,
+                    (uint)Marshal.SizeOf<JOBOBJECT_EXTENDED_LIMIT_INFORMATION>()))
+                    throw new Win32Exception(Marshal.GetLastWin32Error());
+            }
+            finally
+            {
+                Marshal.FreeHGlobal(limitsPtr);
+            }
+
+            STARTUPINFOEX startupInfo = new()
+            {
+                StartupInfo = new STARTUPINFO
+                {
+                    Cb = Marshal.SizeOf<STARTUPINFOEX>(),
+                    Desktop = string.Empty
+                },
+                AttributeList = attributeList
+            };
+
+            string commandLine = $"\\\"{executable}\\\" {arguments}".Trim();
+            string? workingDirectory = Path.GetDirectoryName(executable);
+
+            if (!NativeMethods.CreateProcess(
+                executable, new StringBuilder(commandLine),
+                IntPtr.Zero, IntPtr.Zero, false,
+                CreateSuspended | ExtendedStartupInfoPresent | CreateNoWindow,
+                IntPtr.Zero, workingDirectory, ref startupInfo, out processInfo))
+                throw new Win32Exception(Marshal.GetLastWin32Error());
+
+            if (!NativeMethods.AssignProcessToJobObject(job, processInfo.Process))
+                throw new Win32Exception(Marshal.GetLastWin32Error());
+
+            if (!NativeMethods.IsProcessInJob(processInfo.Process, job, out bool inJob) || !inJob)
+                throw new InvalidOperationException("O processo não foi confirmado dentro do Job Object.");
+
+            if (!NativeMethods.OpenProcessToken(processInfo.Process, TokenQuery, out IntPtr token))
+                throw new Win32Exception(Marshal.GetLastWin32Error());
+
+            try
+            {
+                if (!NativeMethods.GetTokenInformation(token, TokenIsAppContainer,
+                    out int isAppContainer, sizeof(int), out _))
+                    throw new Win32Exception(Marshal.GetLastWin32Error());
+
+                if (isAppContainer != 1)
+                    throw new InvalidOperationException("O token do processo não foi identificado como AppContainer.");
+            }
+            finally
+            {
+                NativeMethods.CloseHandle(token);
+            }
+
+            Console.WriteLine("APP_CONTAINER_VERIFIED=true");
+            Console.WriteLine("JOB_OBJECT_VERIFIED=true");
+            Console.WriteLine($"EXECUTABLE={executable}");
+            Console.WriteLine("OPTIONAL_CAPABILITIES=0");
+
+            if (NativeMethods.ResumeThread(processInfo.Thread) == uint.MaxValue)
+                throw new Win32Exception(Marshal.GetLastWin32Error());
+
+            uint waitResult = NativeMethods.WaitForSingleObject(processInfo.Process, 30_000);
+            if (waitResult == WaitTimeout)
+            {
+                NativeMethods.TerminateJobObject(job, 124);
+                throw new TimeoutException("O processo excedeu 30 segundos e o Job Object foi encerrado.");
+            }
+            if (waitResult != WaitObject0)
+                throw new Win32Exception(Marshal.GetLastWin32Error());
+
+            if (!NativeMethods.GetExitCodeProcess(processInfo.Process, out uint exitCode))
+                throw new Win32Exception(Marshal.GetLastWin32Error());
+
+            Console.WriteLine($"CHILD_EXIT_CODE={exitCode}");
+            if (exitCode != 0)
+                throw new InvalidOperationException($"O processo de teste terminou com código {exitCode}.");
+        }
+        finally
+        {
+            if (processInfo.Thread != IntPtr.Zero)
+                NativeMethods.CloseHandle(processInfo.Thread);
+            if (processInfo.Process != IntPtr.Zero)
+                NativeMethods.CloseHandle(processInfo.Process);
+            if (job != IntPtr.Zero)
+                NativeMethods.CloseHandle(job);
+            if (attributeList != IntPtr.Zero)
+                NativeMethods.DeleteProcThreadAttributeList(attributeList);
+            if (securityCapabilitiesPtr != IntPtr.Zero)
+                Marshal.FreeHGlobal(securityCapabilitiesPtr);
+            if (appContainerSid != IntPtr.Zero)
+                NativeMethods.FreeSid(appContainerSid);
+        }
+    }
+}
+
+[StructLayout(LayoutKind.Sequential)]
+internal struct SECURITY_CAPABILITIES
+{
+    public IntPtr AppContainerSid;
+    public IntPtr Capabilities;
+    public uint CapabilityCount;
+    public uint Reserved;
+}
+
+[StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
+internal struct STARTUPINFO
+{
+    public int Cb;
+    public string? Reserved;
+    public string? Desktop;
+    public string? Title;
+    public uint X;
+    public uint Y;
+    public uint XSize;
+    public uint YSize;
+    public uint XCountChars;
+    public uint YCountChars;
+    public uint FillAttribute;
+    public uint Flags;
+    public ushort ShowWindow;
+    public ushort Reserved2;
+    public IntPtr Reserved2Pointer;
+    public IntPtr StdInput;
+    public IntPtr StdOutput;
+    public IntPtr StdError;
+}
+
+[StructLayout(LayoutKind.Sequential)]
+internal struct STARTUPINFOEX
+{
+    public STARTUPINFO StartupInfo;
+    public IntPtr AttributeList;
+}
+
+[StructLayout(LayoutKind.Sequential)]
+internal struct PROCESS_INFORMATION
+{
+    public IntPtr Process;
+    public IntPtr Thread;
+    public uint ProcessId;
+    public uint ThreadId;
+}
+
+[StructLayout(LayoutKind.Sequential)]
+internal struct JOBOBJECT_BASIC_LIMIT_INFORMATION
+{
+    public long PerProcessUserTimeLimit;
+    public long PerJobUserTimeLimit;
+    public uint LimitFlags;
+    public UIntPtr MinimumWorkingSetSize;
+    public UIntPtr MaximumWorkingSetSize;
+    public uint ActiveProcessLimit;
+    public UIntPtr Affinity;
+    public uint PriorityClass;
+    public uint SchedulingClass;
+}
+
+[StructLayout(LayoutKind.Sequential)]
+internal struct IO_COUNTERS
+{
+    public ulong ReadOperationCount;
+    public ulong WriteOperationCount;
+    public ulong OtherOperationCount;
+    public ulong ReadTransferCount;
+    public ulong WriteTransferCount;
+    public ulong OtherTransferCount;
+}
+
+[StructLayout(LayoutKind.Sequential)]
+internal struct JOBOBJECT_EXTENDED_LIMIT_INFORMATION
+{
+    public JOBOBJECT_BASIC_LIMIT_INFORMATION BasicLimitInformation;
+    public IO_COUNTERS IoInfo;
+    public UIntPtr ProcessMemoryLimit;
+    public UIntPtr JobMemoryLimit;
+    public UIntPtr PeakProcessMemoryUsed;
+    public UIntPtr PeakJobMemoryUsed;
+}
+
+internal static class NativeMethods
+{
+    [DllImport("userenv.dll", CharSet = CharSet.Unicode)]
+    internal static extern int CreateAppContainerProfile(
+        string appContainerName, string displayName, string description,
+        IntPtr capabilities, uint capabilityCount, out IntPtr appContainerSid);
+
+    [DllImport("userenv.dll", CharSet = CharSet.Unicode)]
+    internal static extern int DeriveAppContainerSidFromAppContainerName(
+        string appContainerName, out IntPtr appContainerSid);
+
+    [DllImport("advapi32.dll", SetLastError = true)]
+    internal static extern bool OpenProcessToken(IntPtr process, uint desiredAccess, out IntPtr token);
+
+    [DllImport("advapi32.dll", SetLastError = true)]
+    internal static extern bool GetTokenInformation(
+        IntPtr token, int tokenInformationClass, out int tokenInformation,
+        int tokenInformationLength, out int returnLength);
+
+    [DllImport("kernel32.dll", SetLastError = true, CharSet = CharSet.Unicode)]
+    internal static extern IntPtr CreateJobObject(IntPtr jobAttributes, string? name);
+
+    [DllImport("kernel32.dll", SetLastError = true)]
+    internal static extern bool SetInformationJobObject(
+        IntPtr job, int informationClass, IntPtr information, uint informationLength);
+
+    [DllImport("kernel32.dll", SetLastError = true, CharSet = CharSet.Unicode)]
+    internal static extern bool CreateProcess(
+        string applicationName, StringBuilder commandLine,
+        IntPtr processAttributes, IntPtr threadAttributes, bool inheritHandles,
+        uint creationFlags, IntPtr environment, string? currentDirectory,
+        ref STARTUPINFOEX startupInfo, out PROCESS_INFORMATION processInformation);
+
+    [DllImport("kernel32.dll", SetLastError = true)]
+    internal static extern bool AssignProcessToJobObject(IntPtr job, IntPtr process);
+
+    [DllImport("kernel32.dll", SetLastError = true)]
+    internal static extern bool IsProcessInJob(IntPtr process, IntPtr job, out bool result);
+
+    [DllImport("kernel32.dll", SetLastError = true)]
+    internal static extern uint ResumeThread(IntPtr thread);
+
+    [DllImport("kernel32.dll", SetLastError = true)]
+    internal static extern uint WaitForSingleObject(IntPtr handle, uint milliseconds);
+
+    [DllImport("kernel32.dll", SetLastError = true)]
+    internal static extern bool GetExitCodeProcess(IntPtr process, out uint exitCode);
+
+    [DllImport("kernel32.dll", SetLastError = true)]
+    internal static extern bool TerminateJobObject(IntPtr job, uint exitCode);
+
+    [DllImport("kernel32.dll", SetLastError = true)]
+    internal static extern bool CloseHandle(IntPtr handle);
+
+    [DllImport("kernel32.dll", SetLastError = true)]
+    internal static extern bool InitializeProcThreadAttributeList(
+        IntPtr attributeList, int attributeCount, int flags, out nuint size);
+
+    [DllImport("kernel32.dll", SetLastError = true)]
+    internal static extern bool UpdateProcThreadAttribute(
+        IntPtr attributeList, uint flags, IntPtr attribute, IntPtr value,
+        nuint size, IntPtr previousValue, IntPtr returnSize);
+
+    [DllImport("kernel32.dll")]
+    internal static extern void DeleteProcThreadAttributeList(IntPtr attributeList);
+
+    [DllImport("advapi32.dll")]
+    internal static extern IntPtr FreeSid(IntPtr sid);
+}
