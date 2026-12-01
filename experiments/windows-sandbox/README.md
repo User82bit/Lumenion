@@ -202,10 +202,13 @@ O processo principal já deve estar contabilizado no Job nesse ponto. Se os cont
 
 O accounting também registra `JOB_TOTAL_PROCESSES_MAX` e `JOB_TOTAL_PROCESSES_FINAL`, além de `JOB_ACTIVE_PROCESSES_FINAL`. Diferentemente de `ActiveProcesses`, que pode não observar um descendente de vida curta durante a amostragem, `TotalProcesses` é cumulativo para processos associados ao Job.
 
-Interpretação do teste de descendente:
+Interpretação do accounting, conforme a documentação oficial da Microsoft:
 
-- Se `TotalProcesses` final for 2 ou maior, o processo descendente foi contabilizado como associado ao Job, mesmo que tenha terminado antes da próxima amostra.
-- Se `TotalProcesses` final permanecer 1, embora o teste confirme que o filho executou e terminou, há evidência de que ele não foi contabilizado nesse Job; investigar herança/breakaway e a cadeia de processos.
-- Correlacionar com `TotalTerminatedProcesses` e o resultado observado pelo Node.js. Não concluir bloqueio apenas pelo exit code do launcher.
+- `TotalProcesses` conta tentativas de associação ao Job durante sua vida útil e também é incrementado quando uma associação falha por violação de limite. Portanto, valor 2, isoladamente, **não prova** que o descendente permaneceu associado ao Job.
+- `ActiveProcesses` é incrementado durante a tentativa de associação e pode ser temporariamente incrementado mesmo quando ela falha por limite; a amostragem periódica pode não observar esse pico.
+- `TotalTerminatedProcesses` conta processos encerrados devido a violação de limite, não todas as saídas normais.
+- A conclusão exige correlacionar o exit code do filho, o contador de encerramentos por limite e uma observação enquanto o filho ainda está ativo. A próxima validação deve manter o descendente vivo por vários segundos e, idealmente, consultar sua presença na lista de PIDs do Job com `JobObjectBasicProcessIdList`.
+
+Na execução manual de 2026-12-01, `TotalProcesses=2`, `ActiveProcessesMax=1`, `TotalTerminatedProcesses=0` e o filho terminou normalmente. Isso comprova a execução do filho e uma segunda tentativa/associação contabilizada, mas ainda não permite afirmar se a associação foi aceita ou recusada pelo limite. A política de limite permanece sob investigação.
 
 A instrumentação não altera flags, limites, ACLs ou capabilities.
