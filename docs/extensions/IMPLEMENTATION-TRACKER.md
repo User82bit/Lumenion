@@ -40,7 +40,7 @@ Este arquivo acompanha o processo completo. Atualizar os estados durante cada et
 | Especificação de reconexão e recuperação de runtimes | Concluído | Nova autenticação/negociação por sessão, sem replay automático não idempotente, reinício isolado e circuit breaker. |
 | Especificação do sandbox Windows para runtimes Node.js | Concluído | Política proposta: AppContainer preferencial e obrigatório para execução não confiável, Restricted Token, Job Objects, ACLs isoladas e Node Permission Model complementar; prova de conceito e revisão de segurança pendentes. |
 | Modelo de ameaças e fronteiras de confiança | Revisão | Ativos, atores, 16 cenários de ameaça, controles, riscos residuais e critérios de aceitação registrados em `SECURITY-THREAT-MODEL.md`; revisão especializada e evidências de teste pendentes. |
-| Prova de conceito AppContainer + Job Object | Em desenvolvimento | Execução manual confirmou `APP_CONTAINER_VERIFIED=true` e `JOB_OBJECT_VERIFIED=true`, com zero capabilities opcionais. `whoami.exe /all` terminou com código 1; smoke test será reduzido para `whoami.exe` sem argumentos. Node.js, IPC e testes negativos não implementados. |
+| Prova de conceito AppContainer + Job Object | Em desenvolvimento | PR #21 corrigiu o tamanho do STARTUPINFOEX attribute list e PR #22 simplificou o smoke test. Execução manual já confirmou AppContainer e Job Object; a confirmação explícita do código de saída zero do smoke test precisa permanecer registrada com a saída do usuário. Próximo estágio testa Node.js 24 no mesmo launcher. IPC e testes negativos não implementados. |
 | Definição dos limites de recursos | Concluído | Limites globais e individuais configuráveis. |
 | Definição de compatibilidade | Concluído | Resolver adaptativo com aliases oficiais e desativação localizada de operações incompatíveis. |
 | Definição da entrega gradual da API | Concluído | Três fases de módulos registradas na especificação. |
@@ -211,3 +211,16 @@ Este arquivo acompanha o processo completo. Atualizar os estados durante cada et
 - Nenhuma capability, ACL ou permissão adicional foi concedida. Não foi adicionado fallback fora do AppContainer.
 - Próxima validação: CI Windows e nova execução manual. Se o processo sem argumentos também retornar código diferente de zero, capturar stdout/stderr e o erro do executável antes de alterar a política do sandbox.
 - Node.js, Restricted Token, IPC e testes negativos permanecem não implementados.
+
+
+### 2026-12-01 — Preparação do teste de inicialização do Node.js no AppContainer
+
+**Status:** Em desenvolvimento — teste automatizado preparado; execução do CI Windows e validação local pendentes.
+
+- PR #22 foi verificada como integrada à branch homologa.
+- Mantido o launcher experimental como fronteira de teste: processo suspenso, associação ao Job Object e verificação do token AppContainer antes da retomada.
+- Adicionado ao job Windows do CI o setup do Node.js 24 e uma segunda execução do launcher usando o caminho real de node.exe com o argumento --version.
+- Documentado o comando equivalente para execução local e os critérios de sucesso.
+- O teste valida somente o carregamento/inicialização básica do runtime Node.js sem capabilities opcionais; não comprova ainda libuv em cenários de filesystem, IPC, rede ou processos descendentes.
+- Nenhuma ACL ou capability foi ampliada e nenhuma integração ao aplicativo principal foi realizada.
+- Próximas validações: CI Windows; execução local em Windows; se houver falha de acesso ao executável ou DLL, identificar ACL mínima necessária sem conceder acesso geral ao perfil do usuário.

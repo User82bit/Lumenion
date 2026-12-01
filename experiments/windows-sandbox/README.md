@@ -53,6 +53,19 @@ dotnet run --project .\experiments\windows-sandbox\WindowsSandbox.Poc.csproj -c 
 
 Esse recurso não concede permissões adicionais. Um executável inacessível ao AppContainer deve falhar; não ampliar ACLs automaticamente para fazê-lo funcionar.
 
+## Próximo teste: Node.js no AppContainer
+
+O CI Windows instala Node.js 24 e executa o binário `node.exe --version` pelo mesmo launcher, mantendo o processo suspenso até a associação ao Job Object e a verificação do token AppContainer. Isso verifica se o runtime consegue iniciar sem capabilities opcionais; ainda não comprova compatibilidade completa com libuv, acesso a arquivos de extensão, IPC ou bloqueio de rede.
+
+Para repetir localmente, localize o executável no PowerShell e passe o caminho como primeiro argumento:
+
+```powershell
+$nodePath = (Get-Command node.exe).Source
+dotnet run --project .\\experiments\\windows-sandbox\\WindowsSandbox.Poc.csproj -c Release -- "$nodePath" --version
+```
+
+O critério é `APP_CONTAINER_VERIFIED=true`, `JOB_OBJECT_VERIFIED=true` e `CHILD_EXIT_CODE=0`. Se a criação do processo falhar, preserve a linha `POC_FAILED at [...]` completa. Se o processo iniciar e retornar código diferente de zero, a próxima investigação será a disponibilidade dos arquivos/DLLs do runtime dentro do AppContainer, sem conceder permissões amplas automaticamente.
+
 ## Limitações conhecidas deste estágio
 
 - Ainda não executa Node.js nem prova compatibilidade com libuv.
