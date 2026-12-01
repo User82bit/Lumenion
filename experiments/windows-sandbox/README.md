@@ -104,6 +104,14 @@ Códigos de saída do script: `0` sucesso; `2` argumento ausente; `3` leitura di
 
 A ACL é criada para o SID exato do perfil AppContainer usado pelo PoC. Esta validação cobre somente as operações e os diretórios testados; não comprova isolamento geral de todos os caminhos, reparse points, hard links ou APIs de filesystem.
 
+## Teste negativo: hard link para arquivo fora da allowlist
+
+A etapa seguinte prepara um arquivo fora do diretório `allowed` e cria, pelo processo host, um hard link para ele dentro do diretório autorizado. O Node.js deve conseguir acessar os arquivos criados dentro da allowlist, mas deve receber `EACCES` ou `EPERM` ao tentar ler o hard link. Isso verifica que a permissão do diretório de destino não substitui a DACL do objeto de arquivo original.
+
+O fixture é criado no mesmo volume do diretório temporário, condição necessária para hard links no Windows. O helper falha fechado se não conseguir criar o hard link; não ignora o teste nem amplia a ACL do arquivo de origem.
+
+Esta validação não cobre symbolic links, junctions, mount points, reparse points em geral ou outras técnicas de redirecionamento de caminho.
+
 ## Limitações conhecidas deste estágio
 
 - O teste de timer comprova apenas um callback temporizado do event loop; não valida filesystem, IPC, rede, processos descendentes ou compatibilidade completa do libuv.
