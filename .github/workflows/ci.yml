@@ -83,7 +83,8 @@ jobs:
         shell: pwsh
         run: |
           $nodePath = (Get-Command node.exe).Source
-          $output = dotnet run --project .\\experiments\\windows-sandbox\\WindowsSandbox.Poc.csproj --configuration Release --no-build -- --job-assignment-probe `"$nodePath`" -e `"process.exit(0)`"
+          $probeArgs = @('--job-assignment-probe', $nodePath, '-e', 'process.exit(0)')
+          $output = & dotnet run --project .\\experiments\\windows-sandbox\\WindowsSandbox.Poc.csproj --configuration Release --no-build -- @probeArgs
           $output | Write-Output
           if ($LASTEXITCODE -ne 0) { throw "Job assignment probe launcher failed with exit code $LASTEXITCODE" }
           if ($output -notmatch "JOB_SECOND_ASSIGNMENT_SUCCEEDED=false") { throw "The Job Object accepted a second explicit process assignment." }
