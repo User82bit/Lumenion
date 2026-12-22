@@ -1,5 +1,5 @@
 # Migração nativa — TODO
-Branch: migration/rust-cpp-foundation → homologa
+Branch: migration/tauri-dioxus-editor → homologa
 
 ## Estados
 Não iniciado | Em desenvolvimento | Concluído | Revisão
@@ -9,7 +9,7 @@ Não iniciado | Em desenvolvimento | Concluído | Revisão
 | Levantamento inicial | Concluído | Lumenion.csproj, MauiProgram.cs, MainPage.xaml, ExtensionsService.cs, frontend/package.json e CI inspecionados; inventário integral ainda pendente. |
 | Base Cargo e ABI C | Revisão | Código e testes adicionados; CI Windows pendente. |
 | Inventário integral dos serviços e bridge Blazor | Não iniciado | Clonar repositório e mapear contratos e formatos persistidos. |
-| Host Rust + WebView2 | Não iniciado | Preservar React, navegação, diálogos e comandos; considerar Tauri 2 após avaliação. |
+| Host Tauri 2 + Dioxus Web (WASM) | Em desenvolvimento | Scaffold em editor/ entregue; CI e paridade pendentes. Migrar React/TSX para Dioxus Web, preservando navegação, diálogos, comandos, design e contratos; Tauri 2 será o host Windows. |
 | Migrar serviços de projetos | Não iniciado | Testes de paridade, leitura de projetos antigos e exportação sem perda. |
 | Sandbox de extensões Rust | Não iniciado | Portar e repetir PoC AppContainer/Job Object, ACL, IPC e testes negativos; falhar fechado. |
 | SDK C++ para jogos | Em desenvolvimento | Header de versão e teste de link inicial; ciclo de vida, entidades, build e carregamento ainda pendentes. |
@@ -17,7 +17,7 @@ Não iniciado | Em desenvolvimento | Concluído | Revisão
 | Remover MAUI/.NET | Não iniciado | Somente após paridade funcional, segurança, empacotamento e CI Windows. |
 
 ## Decisão proposta
-Rust passa a ser o destino do host e do núcleo; C++20 será a linguagem inicial de scripts nativos de jogos compilados, não das extensões do editor. TypeScript/Node/V8 e Named Pipes/JSON-RPC permanecem como contratos de extensões. O histórico C# + Rust em docs/extensions permanece válido para a implementação legada até a migração do host. Não há mudança nas permissões existentes neste PR.
+Rust passa a ser o destino do host, do núcleo e da interface principal. Decisão do usuário de 2026-12-22: Tauri 2 + Dioxus, seguindo UmbrellA-Application. Usar Dioxus Web no WebView do Tauri, sem segundo host Dioxus Desktop; Configuração e versões confirmadas em Aplication-Core-UI da UmbrellA-Application (Dioxus 0.7, Tauri 2, edition 2024, dist/public). Migrar componentes React/TSX e bridge Blazor gradualmente; preservar CSS, funcionalidades, formatos de projeto e API de extensões TypeScript. Remover React e MAUI somente após paridade e CI. C++ permanece para jogos; C++20 será a linguagem inicial de scripts nativos de jogos compilados, não das extensões do editor. TypeScript/Node/V8 e Named Pipes/JSON-RPC permanecem como contratos de extensões. O histórico C# + Rust em docs/extensions permanece válido para a implementação legada até a migração do host. Não há mudança nas permissões existentes neste PR.
 
 A ABI entre Rust e C++ usa extern C, tipos de tamanho fixo e versionamento. Não transportar objetos STL/Rust, exceções ou panics pela fronteira. Futuramente usar handles opacos e ownership explícito. DLLs de jogos são código nativo com privilégios do processo: não tratá-las como sandbox; conteúdo não confiável exige isolamento próprio e consentimento. Nenhum carregador de DLL foi implementado.
 
@@ -25,3 +25,17 @@ A ABI entre Rust e C++ usa extern C, tipos de tamanho fixo e versionamento. Não
 Este PR é uma fundação incremental, não uma substituição funcional do editor. C# permanece como host de produção. Não foi possível clonar por falta de DNS neste ambiente; arquivos acessados via GitHub e nenhum teste Windows executado localmente. CI novo deverá validar Cargo, Clippy, formatação e link C++/Rust. Preservar CI existente e não fazer merge antes da revisão.
 
 Referências técnicas: https://doc.rust-lang.org/nomicon/ffi.html ; https://learn.microsoft.com/en-us/microsoft-edge/webview2/ ; https://learn.microsoft.com/en-us/windows/win32/procthread/job-objects .
+
+## Interface — critérios de migração
+- Não iniciado: inventariar telas, componentes, estado, estilos e chamadas nativas; consultar UmbrellA-Application.
+- Revisão: scaffold Tauri 2 + Dioxus Web 0.7 e pipeline WASM adicionados; CI Windows ainda não validado.
+- Não iniciado: portar home, criação de projetos, editor de configurações, editor de jogos e marketplace.
+- Não iniciado: validar build Windows, IPC, persistência, navegação e paridade visual.
+- Revisão: remover frontend React somente após aprovação dos testes.
+
+## Etapa 2 — editor nativo
+- Concluído: arquivos do scaffold, documentação de execução e comando Rust de consulta da ABI.
+- Revisão: build WASM, build Windows e CSP; workflow editor-migration.yml adicionado, execução não confirmada.
+- Em desenvolvimento: integração UI/IPC (comando registrado, ainda não consumido).
+- Não iniciado: Cargo.lock, ícone e instalador, migração de telas e serviços.
+- Sem testes locais; interface de prévia não substitui editor legado. CSP restritiva inicial e bundle desativado são decisões provisórias.
