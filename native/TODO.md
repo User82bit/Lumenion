@@ -1,5 +1,5 @@
 # Migração nativa — TODO
-Branch: migration/rust-project-core → homologa
+Branch: migration/rust-project-creation → homologa
 
 ## Estados
 Não iniciado | Em desenvolvimento | Concluído | Revisão
@@ -60,3 +60,9 @@ Referências técnicas: https://doc.rust-lang.org/nomicon/ffi.html ; https://lea
 - Em desenvolvimento: persistência e criação; validate_update ainda não ligado a uma operação de escrita.
 - Não iniciado: reconciliação cache MAUI, criação física, IPC de edição, exportação .light e compilação de scripts C++.
 - Decisões provisórias: modo de scripting imutável em atualizações comuns; categoria Cpp; validação mais estrita pode excluir manifestos legados antes aceitos. Não altera arquivos existentes. Caminhos de conteúdo são dados, não autorizados para acesso. CI e formatação não verificados.
+
+## Etapa 6 — criação física
+- Revisão: formulário Dioxus, IPC create_project, manifesto v1, diretórios Cpp/<id>/Scenes|Scripts|Assets, publicação por hard link sem sobrescrita, atualização da Home.
+- Em desenvolvimento: persistência de atualizações e reconciliação do cache legado.
+- Não iniciado: edição, templates com conteúdo, imagem, importação/exportação, build C++.
+- Decisões: ID temporal e pasta numérica, somente C++ e template custom na criação inicial; hard link requer filesystem compatível (NTFS esperado). Falhas deixam pasta incompleta para recuperação manual. Não há garantia contra corrida de filesystem ou colisão com IDs legados. CI, formatação e testes de integração não executados localmente.
