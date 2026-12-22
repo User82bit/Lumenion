@@ -1,4 +1,49 @@
-html { color-scheme: dark; font-family: "Segoe UI", sans-serif; background: #181b20; color: #e8ebf0; }
+:root {
+    color-scheme: light dark;
+    --text: #6b6375;
+    --text-h: #08060d;
+    --bg: #fff;
+    --border: #e5e4e7;
+    --code-bg: #f4f3ec;
+    --accent: #aa3bff;
+    --accent-bg: rgba(170, 59, 255, .1);
+    --accent-border: rgba(170, 59, 255, .5);
+    font-family: "Segoe UI", system-ui, sans-serif;
+    color: var(--text);
+    background: var(--code-bg);
+}
+@media (prefers-color-scheme: dark) {
+    :root {
+        --text: #9ca3af;
+        --text-h: #f3f4f6;
+        --bg: #16171d;
+        --border: #2e303a;
+        --code-bg: #1f2028;
+        --accent: #c084fc;
+        --accent-bg: rgba(192, 132, 252, .15);
+        --accent-border: rgba(192, 132, 252, .5);
+    }
+}
+* { box-sizing: border-box; }
 body { margin: 0; }
-main { max-width: 720px; margin: 64px auto; padding: 24px; }
-p { color: #b9c0cb; }
+.background { min-height: 100vh; display: flex; flex-direction: column; }
+header { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 16px 4px; flex-wrap: wrap; }
+h1, h2 { color: var(--text-h); font-weight: 500; margin: 0; }
+h1 { font-size: 22px; }
+h2 { font-size: 18px; }
+.home-button-group { display: flex; gap: 6px; }
+button, input { font: inherit; color: var(--text-h); background: var(--bg); border: 1px solid var(--border); border-radius: 5px; padding: 7px 12px; }
+button:not(:disabled) { cursor: pointer; }
+button[aria-pressed="true"] { background: var(--accent-bg); border-color: var(--accent); }
+button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+button:disabled, input:disabled { opacity: .55; }
+.layout-body { flex: 1; display: flex; gap: 10px; padding: 4px 12px 12px; }
+.left-bar { width: 220px; flex-shrink: 0; display: flex; flex-direction: column; gap: 12px; padding: 16px; border-top: 3px solid var(--accent-border); }
+.main-body { flex: 1; min-width: 0; background: var(--bg); border-radius: 16px; padding: 24px; }
+.main-buttons { display: flex; justify-content: space-between; align-items: center; }
+.projects { padding: 24px 0; }
+footer { padding: 8px 16px; font-size: 12px; }
+@media (max-width: 640px) {
+    .layout-body { flex-direction: column; }
+    .left-bar { width: 100%; }
+}
