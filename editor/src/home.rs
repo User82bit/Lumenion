@@ -19,6 +19,7 @@ fn toggle(current: Option<Panel>, requested: Panel) -> Option<Panel> {
 pub fn Home() -> Element {
     let mut panel = use_signal(|| None::<Panel>);
     let active = panel();
+    let mut creating = use_signal(|| false);
     let mut discovery = use_resource(crate::projects::list);
 
     rsx! {
@@ -69,7 +70,10 @@ pub fn Home() -> Element {
                     div { class: "main-buttons",
                         h2 { "Projetos" }
                         button { onclick: move |_| discovery.restart(), "Atualizar" }
-                        button { disabled: true, "Criar" }
+                        button { onclick: move |_| creating.set(!creating()), "Criar" }
+                    }
+                    if creating() {
+                        crate::creation::CreateForm { on_created: move |_| { creating.set(false); discovery.restart(); } }
                     }
                     section { class: "projects", aria_label: "Projetos",
                         match &*discovery.read() {
@@ -92,11 +96,11 @@ pub fn Home() -> Element {
                                 }
                             },
                         }
-                        p { "Use o editor legado para criar, abrir ou exportar projetos." }
+                        p { "A abertura e exportação de projetos ainda não foram migradas." }
                     }
                 }
             }
-            footer { "Prévia de migração · nenhuma alteração nos projetos existentes" }
+            footer { "Prévia de migração · criação C++ disponível" }
         }
     }
 }
