@@ -1,5 +1,5 @@
 # Migração nativa — TODO
-Branch: migration/rust-project-discovery → homologa
+Branch: migration/rust-project-core → homologa
 
 ## Estados
 Não iniciado | Em desenvolvimento | Concluído | Revisão
@@ -53,3 +53,10 @@ Referências técnicas: https://doc.rust-lang.org/nomicon/ffi.html ; https://lea
 - Em desenvolvimento: validação integral do manifesto e testes de integração; o parser atual valida apenas campos do resumo, não autoriza abrir/editar.
 - Não iniciado: reconciliação do cache MAUI, escrita física, criação, C++ como modo de projeto, importação/exportação .light e editores.
 - Nenhuma escrita em projetos; não há migração automática de C# para C++. Proteções de links não são garantia contra corrida de filesystem. Global Tauri habilitado para IPC, sem plugins de shell/filesystem. Testes locais e formatação não confirmados.
+
+## Etapa 5 — Project Core (modelo)
+- Concluído: modelo tipado do manifesto v1, campos adicionais preservados via flatten, enum C++ (cpp), descoberta da categoria Cpp.
+- Revisão: validação estrutural, limites de resolução/gravidade, templates, identidade e invariantes de atualização; testes adicionados, execução pendente.
+- Em desenvolvimento: persistência e criação; validate_update ainda não ligado a uma operação de escrita.
+- Não iniciado: reconciliação cache MAUI, criação física, IPC de edição, exportação .light e compilação de scripts C++.
+- Decisões provisórias: modo de scripting imutável em atualizações comuns; categoria Cpp; validação mais estrita pode excluir manifestos legados antes aceitos. Não altera arquivos existentes. Caminhos de conteúdo são dados, não autorizados para acesso. CI e formatação não verificados.
