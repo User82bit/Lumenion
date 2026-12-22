@@ -16,3 +16,6 @@ Desktop build: cargo tauri build --no-bundle.
 The host registers only a read-only ABI version command. The preview does not yet call it. No filesystem, shell or extension permissions added. Installer, application icon, IPC UI integration and project migration remain pending. Cargo.lock must be generated and committed after a successful dependency resolution.
 
 References: https://github.com/User82bit/UmbrellA-Aplication/tree/main/Aplication-Core-UI ; https://v2.tauri.app/ ; https://dioxuslabs.com/ .
+
+## Home migration
+The preview now ports the legacy header, toggleable sidebar and project area. Import, creation and extension management are explicitly disabled until real services are migrated. No project data is read or written. Run `cargo test -p lumenion-editor-ui` for panel-state tests. Visual parity, resizable panels and project routes remain pending.

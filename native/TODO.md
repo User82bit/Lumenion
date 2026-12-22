@@ -1,5 +1,5 @@
 # Migração nativa — TODO
-Branch: migration/tauri-dioxus-editor → homologa
+Branch: migration/dioxus-home-shell → homologa
 
 ## Estados
 Não iniciado | Em desenvolvimento | Concluído | Revisão
@@ -39,3 +39,10 @@ Referências técnicas: https://doc.rust-lang.org/nomicon/ffi.html ; https://lea
 - Em desenvolvimento: integração UI/IPC (comando registrado, ainda não consumido).
 - Não iniciado: Cargo.lock, ícone e instalador, migração de telas e serviços.
 - Sem testes locais; interface de prévia não substitui editor legado. CSP restritiva inicial e bundle desativado são decisões provisórias.
+
+## Etapa 3 — Home e navegação
+- Concluído: inventário de App.tsx, HomePage, LeftBar, MainContent e estilos de layout e tema.
+- Revisão: shell Dioxus, abas Arquivos/Extensões/Configurações, alternância de painéis, tema claro/escuro e teste unitário de navegação.
+- Em desenvolvimento: paridade da Home; ações dependentes de serviços explicitamente desativadas.
+- Não iniciado: índice de projetos, reconciliação de manifestos, criação, edição, importação/exportação .light, rota /editor/:id, redimensionamento de painéis e marketplace.
+- Sem teste local; CI deve executar teste de navegação e build. Não há dados fictícios nem escrita em projetos. CSS adaptado, paridade visual ainda não validada.
