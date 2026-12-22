@@ -47,3 +47,5 @@ footer { padding: 8px 16px; font-size: 12px; }
     .layout-body { flex-direction: column; }
     .left-bar { width: 100%; }
 }
+
+.project-card { border: 1px solid var(--border); border-radius: 10px; padding: 16px; margin-bottom: 12px; overflow-wrap: anywhere; }

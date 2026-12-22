@@ -19,3 +19,6 @@ References: https://github.com/User82bit/UmbrellA-Aplication/tree/main/Aplicatio
 
 ## Home migration
 The preview now ports the legacy header, toggleable sidebar and project area. Import, creation and extension management are explicitly disabled until real services are migrated. No project data is read or written. Run `cargo test -p lumenion-editor-ui` for panel-state tests. Visual parity, resizable panels and project routes remain pending.
+
+## Project discovery
+Desktop reads legacy project.manifest summaries from Documents/Lumenion Projects/CSharp and LumenScript. Refresh is read-only; duplicate IDs are excluded, malformed summaries reported. Browser preview reports unavailable IPC. Full schema validation, cache reconciliation, writes and opening projects are pending. Existing projects are not converted.

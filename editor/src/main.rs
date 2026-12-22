@@ -1,6 +1,7 @@
 use dioxus::prelude::*;
 
 mod home;
+mod projects;
 
 fn main() {
     dioxus::launch(app);

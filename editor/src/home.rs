@@ -19,6 +19,7 @@ fn toggle(current: Option<Panel>, requested: Panel) -> Option<Panel> {
 pub fn Home() -> Element {
     let mut panel = use_signal(|| None::<Panel>);
     let active = panel();
+    let mut discovery = use_resource(crate::projects::list);
 
     rsx! {
         div { class: "background",
@@ -67,10 +68,30 @@ pub fn Home() -> Element {
                 main { class: "main-body",
                     div { class: "main-buttons",
                         h2 { "Projetos" }
+                        button { onclick: move |_| discovery.restart(), "Atualizar" }
                         button { disabled: true, "Criar" }
                     }
                     section { class: "projects", aria_label: "Projetos",
-                        p { "O índice de projetos ainda não está conectado ao editor Rust." }
+                        match &*discovery.read() {
+                            None => rsx! { p { "Carregando projetos..." } },
+                            Some(Err(error)) => rsx! { p { role: "alert", "{error}" } },
+                            Some(Ok(result)) => rsx! {
+                                if result.projects.is_empty() {
+                                    p { "Nenhum manifesto físico encontrado." }
+                                }
+                                for project in &result.projects {
+                                    article { key: "{project.id}", class: "project-card",
+                                        h2 { "{project.name}" }
+                                        p { "{project.description}" }
+                                        p { "{project.dimension} · {project.scripting_mode}" }
+                                        button { disabled: true, "Abrir Projeto" }
+                                    }
+                                }
+                                for error in &result.errors {
+                                    p { role: "alert", "{error}" }
+                                }
+                            },
+                        }
                         p { "Use o editor legado para criar, abrir ou exportar projetos." }
                     }
                 }
