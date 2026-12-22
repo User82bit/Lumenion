@@ -27,6 +27,8 @@ fn text<'a>(value: &'a Value, pointer: &str) -> Result<&'a str, String> {
 }
 
 fn parse(value: &Value, mode: &str) -> Result<Project, String> {
+    let manifest: crate::manifest::Manifest = serde_json::from_value(value.clone()).map_err(|e| e.to_string())?;
+    manifest.validate()?;
     if value["manifestVersion"].as_u64() != Some(1) {
         return Err("Versão de manifesto não suportada".into());
     }
@@ -72,7 +74,7 @@ fn discover(root: &Path) -> Discovery {
             return result;
         }
     }
-    for (category, mode) in [("CSharp", "csharp"), ("LumenScript", "lumen")] {
+    for (category, mode) in [("CSharp", "csharp"), ("LumenScript", "lumen"), ("Cpp", "cpp")] {
         let folder = root.join(category);
         match ordinary(&folder, true) {
             Ok(true) => {}
@@ -149,7 +151,7 @@ mod tests {
 
     #[test]
     fn validates_summary_identity_and_category() {
-        let mut value = json!({"manifestVersion":1,"identity":{"id":"123","name":"Game","description":"","updatedAt":1},"structure":{"dimension":"2D","scriptingMode":"csharp"}});
+        let mut value = json!({"manifestVersion":1,"identity":{"id":"123","name":"Game","description":"","image":"","createdAt":1,"updatedAt":1},"structure":{"dimension":"2D","templateId":"custom","scriptingMode":"csharp"},"settings":{"display":{"resolutionWidth":1920,"resolutionHeight":1080,"vsync":true},"physics":{"gravity":9.8},"diagnostics":{"debugMode":false},"rendering":{},"input":{},"audio":{},"camera":{},"advanced":{}},"content":{"scenes":[],"scripts":[],"assets":[]},"extensions":[],"compatibility":{}});
         assert!(parse(&value, "csharp").is_ok());
         assert!(parse(&value, "lumen").is_err());
         value["identity"]["id"] = json!("0123");
