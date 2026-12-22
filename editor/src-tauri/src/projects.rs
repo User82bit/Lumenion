@@ -51,7 +51,7 @@ fn parse(value: &Value, mode: &str) -> Result<Project, String> {
     })
 }
 
-fn ordinary(path: &Path, directory: bool) -> std::io::Result<bool> {
+pub(crate) fn ordinary(path: &Path, directory: bool) -> std::io::Result<bool> {
     let metadata = fs::symlink_metadata(path)?;
     #[cfg(windows)]
     {
