@@ -1,0 +1,27 @@
+name: Native migration
+on:
+  pull_request:
+    branches: [homologa, main]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  native:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Rust checks
+        run: |
+          rustup toolchain install stable --profile minimal --component rustfmt --component clippy
+          cargo +stable fmt --manifest-path native/Cargo.toml -- --check
+          cargo +stable clippy --manifest-path native/Cargo.toml --all-targets -- -D warnings
+          cargo +stable test --manifest-path native/Cargo.toml
+          cargo +stable build --manifest-path native/Cargo.toml --release
+      - name: C++ ABI smoke test
+        shell: pwsh
+        run: |
+          cmake -S native -B native/build -A x64 "-DLUMENION_RUST_LIB=$PWD/native/target/release/lumenion_core.lib"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          cmake --build native/build --config Release
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          ctest --test-dir native/build -C Release --output-on-failure
