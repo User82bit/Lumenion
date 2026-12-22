@@ -1,5 +1,5 @@
 # Migração nativa — TODO
-Branch: migration/dioxus-home-shell → homologa
+Branch: migration/rust-project-discovery → homologa
 
 ## Estados
 Não iniciado | Em desenvolvimento | Concluído | Revisão
@@ -10,7 +10,7 @@ Não iniciado | Em desenvolvimento | Concluído | Revisão
 | Base Cargo e ABI C | Revisão | Código e testes adicionados; CI Windows pendente. |
 | Inventário integral dos serviços e bridge Blazor | Não iniciado | Clonar repositório e mapear contratos e formatos persistidos. |
 | Host Tauri 2 + Dioxus Web (WASM) | Em desenvolvimento | Scaffold em editor/ entregue; CI e paridade pendentes. Migrar React/TSX para Dioxus Web, preservando navegação, diálogos, comandos, design e contratos; Tauri 2 será o host Windows. |
-| Migrar serviços de projetos | Não iniciado | Testes de paridade, leitura de projetos antigos e exportação sem perda. |
+| Migrar serviços de projetos | Em desenvolvimento | Testes de paridade, leitura de projetos antigos e exportação sem perda. |
 | Sandbox de extensões Rust | Não iniciado | Portar e repetir PoC AppContainer/Job Object, ACL, IPC e testes negativos; falhar fechado. |
 | SDK C++ para jogos | Em desenvolvimento | Header de versão e teste de link inicial; ciclo de vida, entidades, build e carregamento ainda pendentes. |
 | Runtime gráfico e de jogos | Não iniciado | Definir renderer, ECS, assets, física e loop com benchmarks. |
@@ -46,3 +46,10 @@ Referências técnicas: https://doc.rust-lang.org/nomicon/ffi.html ; https://lea
 - Em desenvolvimento: paridade da Home; ações dependentes de serviços explicitamente desativadas.
 - Não iniciado: índice de projetos, reconciliação de manifestos, criação, edição, importação/exportação .light, rota /editor/:id, redimensionamento de painéis e marketplace.
 - Sem teste local; CI deve executar teste de navegação e build. Não há dados fictícios nem escrita em projetos. CSS adaptado, paridade visual ainda não validada.
+
+## Etapa 4 — descoberta física (somente leitura)
+- Concluído: inspeção dos contratos project-manifest, project-store, project-disk-store, reconciliation e useBridge.
+- Revisão: descoberta Documents/Lumenion Projects/CSharp|LumenScript, resumo v1, rejeição de IDs duplicados, limite 8 MiB, exclusão de links/reparse points, IPC sem caminhos fornecidos pelo cliente, Home com estados de erro e atualização.
+- Em desenvolvimento: validação integral do manifesto e testes de integração; o parser atual valida apenas campos do resumo, não autoriza abrir/editar.
+- Não iniciado: reconciliação do cache MAUI, escrita física, criação, C++ como modo de projeto, importação/exportação .light e editores.
+- Nenhuma escrita em projetos; não há migração automática de C# para C++. Proteções de links não são garantia contra corrida de filesystem. Global Tauri habilitado para IPC, sem plugins de shell/filesystem. Testes locais e formatação não confirmados.
