@@ -49,3 +49,51 @@ pub async fn list() -> Result<Discovery, String> {
 pub async fn list() -> Result<Discovery, String> {
     Err("A listagem exige o aplicativo desktop Tauri.".into())
 }
+
+#[derive(Clone, serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CreateRequest {
+    pub name: String,
+    pub description: String,
+    pub dimension: String,
+    pub template_id: String,
+    pub resolution_width: u32,
+    pub resolution_height: u32,
+    pub vsync: bool,
+    pub gravity: f64,
+    pub debug_mode: bool,
+}
+
+#[cfg(target_arch = "wasm32")]
+pub async fn create(request: CreateRequest) -> Result<String, String> {
+    use wasm_bindgen::{JsCast, JsValue};
+    use wasm_bindgen_futures::JsFuture;
+    let get = |obj: &JsValue, key: &str| {
+        js_sys::Reflect::get(obj, &JsValue::from_str(key))
+            .map_err(|_| "Bridge indisponível".to_string())
+    };
+    let tauri = get(&js_sys::global(), "__TAURI__")?;
+    let core = get(&tauri, "core")?;
+    let invoke = get(&core, "invoke")?
+        .dyn_into::<js_sys::Function>()
+        .map_err(|_| "Comando indisponível")?;
+    let args = js_sys::Object::new();
+    let value = serde_wasm_bindgen::to_value(&request).map_err(|e| e.to_string())?;
+    js_sys::Reflect::set(&args, &JsValue::from_str("request"), &value)
+        .map_err(|_| "Argumentos inválidos")?;
+    let promise = invoke
+        .call2(&core, &JsValue::from_str("create_project"), &args)
+        .map_err(|_| "Falha no IPC")?
+        .dyn_into::<js_sys::Promise>()
+        .map_err(|_| "Resposta inválida")?;
+    JsFuture::from(promise)
+        .await
+        .map_err(|e| e.as_string().unwrap_or_else(|| "Falha na criação".into()))?
+        .as_string()
+        .ok_or_else(|| "ID inválido".into())
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+pub async fn create(_: CreateRequest) -> Result<String, String> {
+    Err("A criação exige o aplicativo desktop Tauri.".into())
+}
