@@ -21,6 +21,10 @@ pub fn Home() -> Element {
     let active = panel();
     let mut creating = use_signal(|| false);
     let mut discovery = use_resource(crate::projects::list);
+    let mut editing = use_signal(|| None::<String>);
+    if let Some(id) = editing() {
+        return rsx! { crate::settings::ProjectSettings { key: "{id}", id: id.clone(), on_saved: move |_| discovery.restart(), on_close: move |_| { editing.set(None); discovery.restart(); } } };
+    }
 
     rsx! {
         div { class: "background",
@@ -90,7 +94,7 @@ pub fn Home() -> Element {
                                         p { "{project.dimension} · {project.scripting_mode}" }
                                         button { disabled: true, "Abrir Projeto" }
                                         if project.scripting_mode == "cpp" {
-                                            crate::settings::ProjectSettings { key: "{project.id}", id: project.id.clone(), on_saved: move |_| discovery.restart() }
+                                            button { onclick: { let id = project.id.clone(); move |_| editing.set(Some(id.clone())) }, "Editar configurações" }
                                         }
                                     }
                                 }
