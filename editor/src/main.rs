@@ -3,6 +3,7 @@ use dioxus::prelude::*;
 mod creation;
 mod home;
 mod projects;
+mod settings;
 
 fn main() {
     dioxus::launch(app);
