@@ -1,5 +1,5 @@
 # Migração nativa — TODO
-Branch: migration/project-settings → homologa
+Branch: migration/settings-workspace → homologa
 
 ## Estados
 Não iniciado | Em desenvolvimento | Concluído | Revisão
@@ -72,3 +72,9 @@ Referências técnicas: https://doc.rust-lang.org/nomicon/ffi.html ; https://lea
 - Em desenvolvimento: painel inicial embutido no cartão; editor dedicado, testes de persistência e controle de conflitos entre processos.
 - Não iniciado: edição legada, reconciliação, Renderização/Áudio/Entrada/Câmera/Avançado, editor de jogos e exportação.
 - Decisões: somente projetos C++ em pastas numéricas; timestamp não detecta alterações externas sem atualização de timestamp; mutex apenas local; arquivo pendente mantido em falha; sem garantia contra corrida de filesystem. CI e formatação não verificados.
+
+## Etapa 8 — workspace de configurações
+- Revisão: tela dedicada em estado de navegação Dioxus, dez categorias, cinco funcionais, rascunho separado da última gravação, restauração, confirmação de descarte ao voltar, validação de entradas numéricas antes de IPC.
+- Em desenvolvimento: validação de persistência e recuperação; proteção contra fechamento da janela ainda pendente.
+- Não iniciado: opções funcionais Renderização/Áudio/Entrada/Câmera/Avançado, contrato de abertura do editor de jogos, reconciliação legada.
+- Decisão: categorias sem runtime ficam explicitamente reservadas; restauração significa última gravação, não defaults. Sem testes locais ou CI confirmado; não há nova alteração no backend.
