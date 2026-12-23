@@ -89,6 +89,9 @@ pub fn Home() -> Element {
                                         p { "{project.description}" }
                                         p { "{project.dimension} · {project.scripting_mode}" }
                                         button { disabled: true, "Abrir Projeto" }
+                                        if project.scripting_mode == "cpp" {
+                                            crate::settings::ProjectSettings { key: "{project.id}", id: project.id.clone(), on_saved: move |_| discovery.restart() }
+                                        }
                                     }
                                 }
                                 for error in &result.errors {

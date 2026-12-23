@@ -1,5 +1,5 @@
 # Migração nativa — TODO
-Branch: migration/rust-project-creation → homologa
+Branch: migration/project-settings → homologa
 
 ## Estados
 Não iniciado | Em desenvolvimento | Concluído | Revisão
@@ -66,3 +66,9 @@ Referências técnicas: https://doc.rust-lang.org/nomicon/ffi.html ; https://lea
 - Em desenvolvimento: persistência de atualizações e reconciliação do cache legado.
 - Não iniciado: edição, templates com conteúdo, imagem, importação/exportação, build C++.
 - Decisões: ID temporal e pasta numérica, somente C++ e template custom na criação inicial; hard link requer filesystem compatível (NTFS esperado). Falhas deixam pasta incompleta para recuperação manual. Não há garantia contra corrida de filesystem ou colisão com IDs legados. CI, formatação e testes de integração não executados localmente.
+
+## Etapa 7 — configurações iniciais
+- Revisão: leitura individual Cpp/<id>, edição Geral/Vídeo/Física/Depuração, estrutura somente leitura, IPC, validação e publicação por rename, conflito por updatedAt.
+- Em desenvolvimento: painel inicial embutido no cartão; editor dedicado, testes de persistência e controle de conflitos entre processos.
+- Não iniciado: edição legada, reconciliação, Renderização/Áudio/Entrada/Câmera/Avançado, editor de jogos e exportação.
+- Decisões: somente projetos C++ em pastas numéricas; timestamp não detecta alterações externas sem atualização de timestamp; mutex apenas local; arquivo pendente mantido em falha; sem garantia contra corrida de filesystem. CI e formatação não verificados.
